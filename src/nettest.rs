@@ -98,6 +98,7 @@ pub fn directory() -> Value {
         false,
         &Cancel::default(),
         &mut data,
+        |_| {},
     )
     .ok()
     .and_then(|_| serde_json::from_slice::<Vec<Value>>(&data).ok())
@@ -163,8 +164,16 @@ fn request(
     upload: bool,
     cancel: &Cancel,
     data: &mut Vec<u8>,
+    progress: impl Fn(f64),
 ) -> io::Result<f64> {
     let start = Instant::now();
+    let mut last = start;
+    let mut sample = |bytes: u32| {
+        if last.elapsed() >= Duration::from_millis(80) {
+            progress(bytes as f64 * 8. / start.elapsed().as_secs_f64() / 1e6);
+            last = Instant::now();
+        }
+    };
     let running = || -> io::Result<()> {
         if cancel.load(Ordering::Relaxed) {
             return Err(io::Error::other("Canceled"));
@@ -235,6 +244,7 @@ fn request(
                 return Err(io::ErrorKind::WriteZero.into());
             }
             sent += n;
+            sample(sent);
         }
         check(WinHttpReceiveResponse(req.0, null_mut()))?;
         let mut status = 0u32;
@@ -284,6 +294,7 @@ fn request(
                 break;
             }
             received += n;
+            sample(received);
             if received > limit {
                 return Err(io::Error::other("Response too large"));
             }
@@ -366,9 +377,17 @@ pub fn run(n: &Net, m: &Value, cancel: &Cancel, emit: impl Fn(Value)) -> Result<
                 return Ok(());
             }
             let label = if i == 0 { "Download" } else { "Upload" };
-            emit(json!({"stage":label}));
-            match request(Some(n), host, url, i == 1, cancel, &mut Vec::new()) {
-                Ok(speed) => emit(json!({(label):speed})),
+            emit(json!({"stage":label,"speedNow":0}));
+            match request(
+                Some(n),
+                host,
+                url,
+                i == 1,
+                cancel,
+                &mut Vec::new(),
+                |speed| emit(json!({"speedNow":speed})),
+            ) {
+                Ok(speed) => emit(json!({(label):speed,"speedNow":speed})),
                 Err(e) => emit(json!({"warning":format!("{label}: {e}")})),
             }
         }
@@ -385,6 +404,7 @@ fn canceled_before_connect() {
         false,
         &cancel,
         &mut Vec::new(),
+        |_| {},
     )
     .unwrap_err();
     assert_eq!(err.to_string(), "Canceled");

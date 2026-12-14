@@ -33,6 +33,7 @@ pub struct Settings {
     pub restore: bool,
     pub enabled: bool,
     pub combine: bool,
+    pub test_servers: Map<String, String>,
     pub selected: Option<BTreeSet<String>>,
     pub eco: bool,
     pub notifications: bool,
@@ -52,6 +53,7 @@ impl Default for Settings {
             enabled: false,
             combine: false,
             selected: None,
+            test_servers: Map::new(),
             eco: true,
             notifications: true,
             updates: true,
@@ -131,4 +133,15 @@ fn failover() {
         .until = 1;
     assert!(s.expire());
     assert!(s.effective(&n, &h).is_empty());
+}
+
+#[test]
+fn saved_test_servers_survive_restart() {
+    let mut cfg: Settings = serde_json::from_str("{}").unwrap();
+    cfg.test_servers
+        .insert("Office".into(), "https://example.org/backend/".into());
+    cfg.test_servers
+        .insert("Gateway".into(), "192.168.1.1".into());
+    let loaded: Settings = serde_json::from_slice(&serde_json::to_vec(&cfg).unwrap()).unwrap();
+    assert_eq!(loaded.test_servers, cfg.test_servers);
 }

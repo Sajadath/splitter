@@ -237,8 +237,13 @@
       font-size: 14px;
       gap: 8px;
     }
-    #views button, #toggle { transition: filter 120ms; }
-    #views .selected svg { color: var(--ice); }
+    #views button,
+    #toggle {
+      transition: filter 120ms;
+    }
+    #views .selected svg {
+      color: var(--ice);
+    }
     #toggle {
       grid-column: 2;
       grid-row: 1;
@@ -272,7 +277,9 @@
     #toggle:active {
       transform: translateY(1px);
     }
-    #routingText { font-size: 14px; }
+    #routingText {
+      font-size: 14px;
+    }
     #resetRules {
       font-size: 13px;
     }
@@ -495,10 +502,14 @@
       min-width: 0;
       display: block;
     }
-    #count {grid-column: 3; grid-row: 1; justify-self: end;}
+    #count {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+    }
     footer {
       display: grid;
-      grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       min-height: 60px;
       padding: 0 25px;
       border-top: 1px solid var(--line);
@@ -735,15 +746,57 @@
     #combinePanel .flex {
       gap: 12px;
     }
+    #members {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin: 18px 0;
+    }
     #members button {
-      width: 100%;
-      height: 56px;
-      border-bottom: 1px solid #ffffff14;
-      border-radius: 0;
-      justify-content: start;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 32px 28px 50px;
+      height: 146px;
+      padding: 16px;
+      gap: 0;
+      border: 1px solid #ffffff26;
+      border-radius: 16px;
+      background: #ffffff05;
+      text-align: left;
+      min-width: 0;
     }
     #members button:hover {
-      background: #ffffff08;
+      border-color: #ffffff60;
+    }
+    #members button.on,
+    #filter.selected,
+    #allLinks.on {
+      background: #42df8c19;
+      border-color: #62eda483;
+      outline: none;
+      color: #89f5ba;
+    }
+    #members button.on:hover {
+      background: #42df8c25;
+    }
+    #members button:disabled {
+      opacity: 0.85;
+    }
+    #members .cardName {
+      grid-column: 1/-1;
+      min-width: 0;
+      font-size: 17px;
+    }
+    #members .cardName > svg:last-child {
+      margin-left: auto;
+    }
+    #members .speed {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      font-size: 19px;
+    }
+    #members .speed.ice {
+      justify-content: start;
     }
     #combinePanel .speed {
       display: inline-flex;
@@ -783,8 +836,8 @@
       padding: 12px 3px;
       flex: 1;
     }
-    main.testing:has(.testRow + .testRow) .bar,
-    main.testing:has(.testRow + .testRow) #nets,
+    main.testing .bar,
+    main.testing #nets,
     main.testing nav,
     main.testing #list,
     main.testing #labels {
@@ -792,7 +845,7 @@
     }
     #testControls {
       display: grid;
-      grid-template-columns: minmax(220px, 1fr) 38px auto auto;
+      grid-template-columns: minmax(0, 1fr) 40px 184px 154px 86px;
       gap: 12px;
       align-items: center;
     }
@@ -808,12 +861,133 @@
     #testControls #refresh {
       justify-content: center;
     }
-    #customHost {
-      margin-top: 10px;
-      background: #ffffff0b;
-      border: 1px solid #ffffff2a;
+    #filter {
+      width: 164px;
+      white-space: nowrap;
+    }
+    #filter.selected {
+      border: 1px solid #62eda483;
+    }
+    #testControls #customServer {
+      justify-content: center;
+      padding: 0;
+    }
+    #testControls #refresh:disabled {
+      opacity: 0.8;
+      color: var(--ice);
+    }
+    #refresh:disabled svg {
+      animation: turn 950ms linear infinite;
+    }
+    @keyframes turn {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    #testPanel {
+      scrollbar-gutter: stable;
+    }
+    #serverForm label {
+      display: block;
+      margin: 16px 0 8px;
+    }
+    #serverForm input {
+      display: block;
+      border: 1px solid #ffffff35;
       border-radius: 12px;
-      padding: 11px;
+      padding: 10px;
+      margin-top: 6px;
+      background: #ffffff08;
+    }
+    #serverForm input:focus {
+      border-color: #ffffffbb;
+    }
+    #savedList > div {
+      margin-top: 10px;
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+    }
+    #savedList button.cut {
+      max-width: 48%;
+      min-width: 0;
+    }
+    #savedList .nic-label {
+      min-width: 0;
+    }
+    #catalog {
+      display: block;
+      height: 18px;
+    }
+    #testServer {
+      overflow: hidden;
+      min-width: 0;
+    }
+    .testBody {
+      display: grid;
+      grid-template-columns: clamp(180px, 22%, 250px) minmax(0, 1fr);
+      gap: 22px;
+      align-items: center;
+    }
+    .dial {
+      width: 100%;
+      height: auto;
+      display: block;
+      stroke: none;
+      fill: #aab7c6;
+      font-variant-numeric: tabular-nums;
+    }
+    .dial text {
+      font-weight: 500;
+    }
+    .dial .reading {
+      font-weight: 600;
+    }
+    #members button.flex {
+      gap: 0 14px;
+    }
+    #members button {
+      height: 146px;
+    }
+    .testRow .testStatus {
+      white-space: nowrap;
+    }
+    .testRow .metrics {
+      font-variant-numeric: tabular-nums;
+    }
+    .testRow .metrics > div {
+      overflow: hidden;
+    }
+    .testRow .metrics .flex {
+      min-height: 20px;
+    }
+    .dial .needle {
+      transform-origin: 120px 116px;
+      transition: transform 0.24s ease-out;
+    }
+    .dial .fill {
+      transition: stroke-dasharray 0.24s ease-out;
+    }
+    .testBody .metrics > div {
+      padding-left: 9px;
+      min-width: 0;
+    }
+    .testBody .metrics .flex {
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .testBody .metrics strong {
+      font-size: 19px;
+      white-space: nowrap;
+    }
+    .testBody .metrics small {
+      display: block;
+    }
+    .testBody .testError {
+      height: 20px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
     }
     .testRow {
       border-top: 1px solid var(--line);
@@ -831,9 +1005,7 @@
     .testRow .testError {
       margin: 5px 0 0;
     }
-    .testRow .testError:empty {
-      display: none;
-    }
+
     .testRow .metrics {
       margin: 10px 0;
     }
@@ -844,7 +1016,7 @@
       margin: 8px 0;
     }
     .testRow .run {
-      min-width: 92px;
+      width: 104px;
     }
     #catalog {
       margin: 6px 0;
@@ -1330,9 +1502,7 @@
     <section id="combinePanel" hidden>
       <div class="flex">
         <b id="combineLabel"></b>
-        <button class="push glass" id="allLinks">
-          All available<span class="switch"></span>
-        </button>
+        <button class="push glass" id="allLinks">All available</button>
       </div>
       <div id="combineSummary" class="flex"></div>
       <div id="members"></div>
@@ -1346,6 +1516,12 @@
         ></button
         ><button
           class="glass"
+          id="customServer"
+          aria-label="Add or manage servers"
+          title="Add or manage servers"
+        ></button
+        ><button
+          class="glass"
           id="refresh"
           title="Refresh LibreSpeed server list"
           aria-label="Refresh server list"
@@ -1353,12 +1529,7 @@
         ><button id="startTest"></button
         ><button class="glass danger" id="stopAll">Stop all</button>
       </div>
-      <input
-        id="customHost"
-        hidden
-        maxlength="300"
-        aria-label="Custom destination"
-      />
+
       <small id="catalog"></small>
       <div id="testRows"></div>
     </div>
@@ -1366,7 +1537,9 @@
     <div id="list"></div>
   </main>
   <footer>
-    <button id="toggle" aria-pressed="false"><b id="routingText" aria-live="polite"></b></button>
+    <button id="toggle" aria-pressed="false">
+      <b id="routingText" aria-live="polite"></b>
+    </button>
     <button id="status" class="cut"></button><span id="count"></span>
   </footer>
   <dialog id="modal"></dialog>
@@ -1888,8 +2061,6 @@
       { name: "Google · 8.8.8.8", icon: "globe", host: "8.8.8.8" },
       { name: "Cloudflare · 1.1.1.1", icon: "cloud", host: "1.1.1.1" },
       { name: "Quad9 · 9.9.9.9", icon: "shield", host: "9.9.9.9" },
-      { name: "Custom host or IP", icon: "target", custom: true },
-      { name: "Custom LibreSpeed", icon: "server", custom: true, full: true },
     ];
     let servers = [],
       dest = presets[0],
@@ -1901,11 +2072,8 @@
       const ids = Object.keys(s.nets);
       $("testServer").innerHTML =
         labeled(dest.icon || "server", dest.name) + ico("chevron-down");
-      $("customHost").hidden = !dest.custom;
-      $("customHost").placeholder = dest.full
-        ? "https://example.org/backend/"
-        : "Hostname or IPv4 address";
       $("refresh").disabled = loading;
+      $("refresh").setAttribute("aria-busy", loading);
       const active = ids.filter((id) => runs.get(id)?.running).length;
       $("startTest").className = "bright";
       $("startTest").disabled = active === ids.length;
@@ -1930,7 +2098,9 @@
           const row = document.createElement("div");
           row.className = "testRow";
           row.innerHTML =
-            '<div class="flex"><b class="network"></b><small class="target cut"></small><span class="push testStatus"></span><button class="run"></button></div><div class="metrics"></div><div class="samples"></div><small class="testInfo"></small><p class="warn testError"></p>';
+            '<div class="flex"><b class="network"></b><small class="target cut"></small><span class="push testStatus"></span><button class="run"></button></div><div class="testBody">' +
+            dialMarkup() +
+            '<div><div class="metrics"></div><div class="samples"></div><small class="testInfo"></small><p class="warn testError"></p></div></div>';
           row.querySelector(".run").onclick = () => {
             runs.get(id)?.running ? stopOne(id) : startOne(id);
             paintTest();
@@ -1941,7 +2111,60 @@
         paintRow(testRows.get(id), s.nets[id], runs.get(id) || {});
       }
     }
+    const scale = [0, 1, 5, 10, 25, 50, 100, 250, 500, 1000];
+    function dialMarkup() {
+      const marks = scale
+        .map((value, i) => {
+          const a = ((-120 + (240 * i) / (scale.length - 1)) * Math.PI) / 180;
+          return (
+            '<text x="' +
+            (120 + 78 * Math.sin(a)) +
+            '" y="' +
+            (119 - 78 * Math.cos(a)) +
+            '">' +
+            value +
+            "</text>"
+          );
+        })
+        .join("");
+      return `<svg class="dial ice" viewBox="0 0 240 180" text-anchor="middle" font-size="12" fill="#aab7c6" aria-hidden="true">
+      <g fill="none" stroke-width="8" stroke-linecap="round">
+      <path d="M33.397 166 A100 100 0 1 1 206.603 166" stroke="#ffffff19"/>
+      <path class="fill" d="M33.397 166 A100 100 0 1 1 206.603 166" pathLength="100" stroke="currentColor"/>
+      </g>${marks}<path class="needle" fill="currentColor" d="M116 116 L120 55 L124 116Z"/>
+      <circle cx="120" cy="116" r="6" fill="currentColor"/>
+      <text class="reading" x="120" y="147" fill="white" font-size="23" font-weight="600"></text>
+      <text x="120" y="165">Mbps</text></svg>`;
+    }
+    function paintDial(row, r) {
+      const upload = r.running
+        ? r.stage === "Upload"
+        : r.Download == null && r.Upload != null;
+      const speed = r.canceled
+        ? null
+        : r.running
+          ? r.speedNow
+          : (r.Download ?? r.Upload);
+      const v = Math.min(speed || 0, 1000);
+      const i = scale.findIndex((x) => x >= v);
+      const part =
+        i === 0
+          ? 0
+          : (i - 1 + (v - scale[i - 1]) / (scale[i] - scale[i - 1])) /
+            (scale.length - 1);
+      row
+        .querySelector(".dial")
+        .setAttribute("class", "dial " + (upload ? "mint" : "ice"));
+      row.querySelector(".needle").style.transform =
+        "rotate(" + (-120 + 240 * part) + "deg)";
+      row
+        .querySelector(".fill")
+        .setAttribute("stroke-dasharray", part * 100 + " 100");
+      row.querySelector(".reading").textContent =
+        speed == null ? "–" : speed.toFixed(speed >= 100 ? 0 : 2);
+    }
     function paintRow(row, net, r) {
+      paintDial(row, r);
       row.querySelector(".network").innerHTML = labeled(
         adapterIcon(net),
         net.name,
@@ -1975,8 +2198,18 @@
             : null,
           "%",
         ],
-        ["arrow-down", "Download", r.Download, "Mbps"],
-        ["arrow-up", "Upload", r.Upload, "Mbps"],
+        [
+          "arrow-down",
+          "Download",
+          r.running && r.stage === "Download" ? r.speedNow : r.Download,
+          "Mbps",
+        ],
+        [
+          "arrow-up",
+          "Upload",
+          r.running && r.stage === "Upload" ? r.speedNow : r.Upload,
+          "Mbps",
+        ],
       ];
       row.querySelector(".metrics").innerHTML = metrics
         .map(
@@ -1988,9 +2221,9 @@
             (i === 4 ? "mint" : i === 2 && v ? "warn" : "ice") +
             '">' +
             (v == null ? "&ndash;" : Number(v.toFixed(2))) +
-            "</strong> " +
+            "</strong><small>" +
             u +
-            "</div>",
+            "</small></div>",
         )
         .join("");
       row.querySelector(".samples").innerHTML = Array.from(
@@ -2017,7 +2250,7 @@
               : "Ready";
       row.querySelector(".testInfo").textContent = r.ip
         ? r.ip + " · " + ok.length + "/" + values.length + " replies"
-        : (r.target ? r.speed : dest.full || dest.base)
+        : (r.target ? r.speed : dest.base)
           ? "10 pings · about 2.5 MB"
           : "10 pings · latency and loss only";
       row.querySelector(".testError").textContent =
@@ -2026,27 +2259,24 @@
         (values.length === 10 && !ok.length
           ? "No replies. The destination may block ICMP."
           : "");
+      row.querySelector(".testError").title =
+        row.querySelector(".testError").textContent;
     }
 
     function startOne(id) {
       if (runs.get(id)?.running) return;
-      const custom = $("customHost").value.trim();
-      if (dest.custom && !custom) {
-        $("customHost").focus();
-        return;
-      }
       const run = {
         running: true,
         seq: ++seq,
-        target: dest.custom ? custom : dest.name,
+        target: dest.name,
         speed: !!(dest.base || dest.full),
       };
       runs.set(id, run);
       send("test", {
         seq: run.seq,
         id,
-        base: dest.full ? custom : dest.base,
-        host: dest.host || custom,
+        base: dest.base,
+        host: dest.host,
       });
     }
     function stopOne(id) {
@@ -2058,9 +2288,102 @@
         running: false,
       });
     }
+    function savedServers() {
+      return Object.entries(c.test_servers || {}).map(([name, value]) => ({
+        saved: true,
+        name,
+        ...(value.startsWith("https://")
+          ? { base: value, icon: "server" }
+          : { host: value, icon: "target" }),
+      }));
+    }
+    function manageServers() {
+      dialog(
+        "Custom servers",
+        '<form id="serverForm"><label>Name<input required id="serverName" maxlength="48" placeholder="Office"></label><label>Host, IPv4 or HTTPS LibreSpeed backend<input required maxlength="300" id="serverAddress" placeholder="https://example.org/backend/"></label><small id="serverHint"></small><div class="bottom"><button class="bright push">Save server</button></div></form><div id="savedList"></div>',
+      );
+      const address = $("serverAddress");
+      address.oninput = () => {
+        $("serverHint").className = "dim";
+        $("serverHint").textContent = address.value
+          .trim()
+          .startsWith("https://")
+          ? "LibreSpeed · Ping, download and upload"
+          : "Host or IPv4 · Ping, jitter and packet loss";
+      };
+      address.oninput();
+      $("serverForm").onsubmit = (e) => {
+        e.preventDefault();
+        const name = $("serverName").value.trim(),
+          value = address.value.trim();
+        const fail = (msg) => {
+          $("serverHint").className = "warn";
+          $("serverHint").textContent = msg;
+        };
+        if (
+          !name ||
+          [...savedServers(), ...presets].some(
+            (d) => d.name.toLowerCase() === name.toLowerCase(),
+          )
+        )
+          return fail("Choose a unique server name.");
+        const full = value.startsWith("https://"),
+          host = full ? value.slice(8).split("/")[0] : value;
+        if (
+          !host ||
+          host.length > 253 ||
+          !host
+            .split(".")
+            .every((part) =>
+              /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part),
+            ) ||
+          (/^[0-9.]+$/.test(host) &&
+            (host.split(".").length !== 4 ||
+              host.split(".").some((x) => Number(x) > 255))) ||
+          (full &&
+            (!/^https:\/\/[a-z0-9./_-]+$/i.test(value) || value.includes("..")))
+        )
+          return fail("Enter a valid host, IPv4 address or HTTPS backend URL.");
+        c.test_servers = { ...c.test_servers, [name]: value };
+        dest = savedServers().find((d) => d.name === name);
+        save();
+        modal.close();
+        paintTest();
+      };
+      for (const d of savedServers()) {
+        const row = document.createElement("div");
+        row.className = "flex";
+        row.innerHTML =
+          '<button class="cut">' +
+          labeled(d.icon, d.name) +
+          '</button><small class="cut">' +
+          esc(d.base || d.host) +
+          '</small><button class="push danger square" title="Delete server">' +
+          ico("trash-2") +
+          "</button>";
+        row.firstElementChild.onclick = () => {
+          dest = d;
+          modal.close();
+          paintTest();
+        };
+        row.lastElementChild.onclick = () =>
+          confirmIt("Delete server?", d.name, "Delete", () => {
+            delete c.test_servers[d.name];
+            save();
+            if (dest.saved && dest.name === d.name) dest = presets[0];
+            paintTest();
+            manageServers();
+          });
+        $("savedList").append(row);
+      }
+      $("serverName").focus();
+    }
     function initTest() {
-      $("refresh").innerHTML = ico("refresh-cw");
+      $("customServer").innerHTML = ico("plus");
+      $("customServer").onclick = manageServers;
+      $("refresh").innerHTML = ico("refresh-cw") + "Refresh LibreSpeed";
       $("refresh").onclick = () => {
+        if (loading) return;
         loading = true;
         $("catalog").textContent = "Fetching LibreSpeed servers...";
         send("directory");
@@ -2069,15 +2392,13 @@
       $("testServer").onclick = () =>
         menu(
           $("testServer"),
-          [...presets, ...servers].map((d) => [
+          [...savedServers(), ...presets, ...servers].map((d) => [
             d.name,
             () => {
               dest = d;
-              $("customHost").value = "";
               paintTest();
-              if (d.custom) $("customHost").focus();
             },
-            d === dest,
+            d.saved ? dest.saved && d.name === dest.name : d === dest,
             d.icon || "server",
           ]),
         );
@@ -2093,8 +2414,8 @@
     window.testEvent = (msg) => {
       if (msg.servers) {
         loading = false;
-        servers = msg.servers;
-        $("catalog").textContent = servers.length
+        if (msg.servers.length) servers = msg.servers;
+        $("catalog").textContent = msg.servers.length
           ? servers.length + " LibreSpeed servers loaded"
           : "Directory unavailable. Presets are still available.";
       } else {
@@ -2177,7 +2498,11 @@
           (busy && u.total
             ? mb(u.bytes) + " of " + mb(u.total)
             : available || ready
-              ? "Splitter " + u.version + " · " + label + (available && u.total ? " · " + mb(u.total) : "")
+              ? "Splitter " +
+                u.version +
+                " · " +
+                label +
+                (available && u.total ? " · " + mb(u.total) : "")
               : label);
       }
     }
@@ -2199,7 +2524,11 @@
               : "Combine on · Splitter paused"
         : count < 2
           ? "Select at least two available networks"
-          : s.enabled ? "Splitter active" : "Select networks";
+          : s.enabled
+            ? "Splitter active"
+            : "Select networks";
+      $("allLinks").innerHTML =
+        ico(c.selected == null ? "check-circle" : "layers") + "All available";
       $("allLinks").classList.toggle("on", c.selected == null);
       $("allLinks").setAttribute("aria-pressed", c.selected == null);
       $("allLinks").onclick = () => {
@@ -2259,17 +2588,19 @@
         b.setAttribute("aria-pressed", on);
         b.classList.toggle("on", on);
         b.innerHTML =
+          '<span class="flex cardName">' +
           ico(adapterIcon(n)) +
           '<b class="cut">' +
           esc(n.name) +
-          "</b><small>" +
+          "</b>" +
+          (on ? ico("check-circle") : "") +
+          "</span><small>" +
           esc(n.ip) +
           '</small><small class="push">' +
           status(id) +
           "</small>" +
           speed([id], 0) +
-          speed([id], 1) +
-          '<span class="switch"></span>';
+          speed([id], 1);
       });
     }
     function render() {
@@ -2284,7 +2615,13 @@
       const power = $("toggle");
       const mode = c.combine || view === 2 ? "Combine" : "Splitter";
       const enabled = s.enabled && (view !== 2 || c.combine);
-      const state = !enabled ? "off" : s.live ? "on" : s.starting ? "starting" : "waiting";
+      const state = !enabled
+        ? "off"
+        : s.live
+          ? "on"
+          : s.starting
+            ? "starting"
+            : "waiting";
       power.classList.toggle("on", !!enabled && s.live);
       power.setAttribute("aria-pressed", !!enabled);
       power.title = (enabled ? "Stop " : "Start ") + mode;
@@ -2549,8 +2886,9 @@
               '">' +
               (id === "tabs"
                 ? ico(["app-window", "star", "route"][i])
-                : id === "views" ? ico(["route", "gauge", "layers"][i])
-                : "") +
+                : id === "views"
+                  ? ico(["route", "gauge", "layers"][i])
+                  : "") +
               n +
               "</button>",
           )
@@ -2605,7 +2943,10 @@
           () => send("resetRules"),
         );
       $("settings").onclick = settings;
+      $("filter").append("Active traffic only");
+      $("filter").setAttribute("aria-pressed", false);
       $("filter").onclick = () => {
+        $("filter").setAttribute("aria-pressed", !active);
         active = !active;
         $("filter").classList.toggle("selected", active);
         render();
@@ -2658,6 +2999,8 @@
           h.push([Date.now(), ...n.rate]);
         if (h.length > 3601) h.shift();
       }
+      if (dest.saved && !Object.hasOwn(c.test_servers || {}, dest.name))
+        dest = presets[0];
       if (!document.hidden || mini) render();
     };
     init();
