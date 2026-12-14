@@ -87,7 +87,10 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
     let mut health = std::collections::BTreeMap::new();
     let (ht, hr) = mpsc::channel::<(String, String, bool)>();
     let (ut, ur) = mpsc::channel();
-    let updater = update::start(folder.join("Updates"), cfg.updates, ut);
+    let exit = tx.clone();
+    let updater = update::start(folder.join("Updates"), cfg.updates, ut, move || {
+        let _ = exit.send_event("exit".into());
+    });
     let mut update = json!({"state":"idle"});
     let mut next = Instant::now();
     let mut nets = Nets::new();
@@ -123,10 +126,6 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
             }
         }
         while let Ok(text) = ur.try_recv() {
-            if text["state"] == "exit" {
-                let _ = tx.send_event("exit".into());
-                return;
-            }
             update = text;
         }
         if cfg.health && Instant::now() >= next {
@@ -319,6 +318,9 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
                     update["state"].as_str(),
                     Some("applying" | "downloading" | "checking")
                 ) && (action != "applyUpdate" || update["state"] == "ready")
+                    && (action != "download"
+                        || update["state"] == "available"
+                        || update["retry"] == true)
                 {
                     let _ = updater.send(action.into());
                     update["state"] = json!(match action {
@@ -451,7 +453,7 @@ fn main() {
         .with_ipc_handler(move |msg| {
             if matches!(
                 msg.body().as_str(),
-                "file" | "min" | "max" | "drag" | "close" | "releases"
+                "file" | "min" | "max" | "drag" | "close"
             ) {
                 let _ = close.send_event(msg.body().clone());
             } else {
@@ -479,19 +481,6 @@ fn main() {
             }
             Event::UserEvent(s) if s == "exit" => *flow = ControlFlow::Exit,
             Event::UserEvent(s) if !s.starts_with('{') => match s.as_str() {
-                "releases" => unsafe {
-                    ShellExecuteW(
-                        null_mut(),
-                        null_mut(),
-                        "https://github.com/Sajadath/splitter/releases/latest\0"
-                            .encode_utf16()
-                            .collect::<Vec<_>>()
-                            .as_ptr(),
-                        null_mut(),
-                        null_mut(),
-                        1,
-                    );
-                },
                 "min" => tray::minimize(hwnd),
                 "max" => window.set_maximized(!window.is_maximized()),
                 "drag" => {

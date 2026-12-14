@@ -945,6 +945,13 @@
       height: 30px;
       font-size: 13px;
     }
+    #settingsProgress {
+      display: block;
+      margin-top: 10px;
+      width: 100%;
+      height: 8px;
+      accent-color: var(--mint);
+    }
     #updateBar {
       width: 98px;
       height: 7px;
@@ -1732,7 +1739,9 @@
                 "</button>",
             )
             .join("") +
-          '<div class="setting">Splitter 0.5.0<button id="update" class="ice">Check updates</button></div><p id="version"></p><button id="release" class="glass" hidden>Get update on GitHub</button><div class="bottom"><button id="reset" class="danger">Reset all</button><button id="diag" class="push glass">Diagnostics</button></div>',
+          '<div class="setting">Splitter ' +
+          esc(s.version) +
+          '<button id="update" class="ice">Check for updates</button></div><progress id="settingsProgress" aria-label="Update download progress" max="100" hidden></progress><p id="version" role="status"></p><div class="bottom"><button id="reset" class="danger">Reset all</button><button id="diag" class="push glass">Diagnostics</button></div>',
         "settings",
       );
       $("units").onclick = () =>
@@ -1762,8 +1771,7 @@
           "Reset",
           () => send("reset"),
         );
-      $("release").onclick = () => raw("releases");
-      $("update").onclick = () => send("update");
+      updateHeader();
     }
     function diagnose() {
       dialog(
@@ -2109,7 +2117,8 @@
           current: "Up to date",
           available: "Update available",
           ready: "Update ready",
-          downloading: (u.percent || 0) + "%",
+          downloading:
+            u.percent === 100 ? "Verifying..." : (u.percent || 0) + "%",
           error: "Update failed",
           applying: "Restarting...",
         }[phase] || "";
@@ -2122,16 +2131,37 @@
       button.innerHTML =
         ico(ready ? "refresh-cw" : "download") +
         (ready ? "Restart &amp; Apply" : retry ? "Retry" : "Update");
-      button.onclick = () => {
+      const act = () => {
         button.disabled = true;
-        send(ready ? "applyUpdate" : "download");
+        if ($("update")) $("update").disabled = true;
+        send(
+          ready ? "applyUpdate" : available || retry ? "download" : "update",
+        );
       };
+      button.onclick = act;
       button.disabled = false;
       if ($("version")) {
-        $("version").textContent = u.message || label;
-        $("update").disabled =
-          busy || phase === "checking" || phase === "applying";
-        $("release").hidden = !available && !retry;
+        const control = $("update"),
+          progress = $("settingsProgress");
+        const locked = busy || phase === "checking" || phase === "applying";
+        progress.hidden = !busy;
+        progress.value = u.percent || 0;
+        control.disabled = locked;
+        control.onclick = act;
+        control.innerHTML = locked
+          ? label
+          : button.hidden
+            ? "Check for updates"
+            : button.innerHTML;
+        control.className = button.hidden ? "ice" : "bright";
+        const mb = (bytes) => (bytes / 1e6).toFixed(1) + " MB";
+        $("version").textContent =
+          u.message ||
+          (busy && u.total
+            ? mb(u.bytes) + " of " + mb(u.total)
+            : available || ready
+              ? "Splitter " + u.version + " · " + label
+              : label);
       }
     }
     function paintCombine() {

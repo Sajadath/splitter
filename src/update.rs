@@ -162,7 +162,7 @@ fn transfer(mut source: impl Read, dir: &Path, a: &Asset, tx: &Sender<Value>) ->
             let p = count * 100 / a.size;
             if p != percent {
                 percent = p;
-                tx.send(json!({"state":"downloading","version":a.version,"percent":p}))
+                tx.send(json!({"state":"downloading","version":a.version,"percent":p,"bytes":count,"total":a.size}))
                     .map_err(|_| io::Error::other("Canceled"))?;
             }
         }
@@ -211,7 +211,7 @@ fn launch(dir: &Path, a: &Asset) -> io::Result<()> {
     let exe = std::env::current_exe()?;
     let parent = exe.parent().unwrap();
     let mut cmd = Command::new(path);
-    cmd.args(["/SILENT", "/NORESTART", "/SP-", "/SPLITTERUPDATE=1"])
+    cmd.args(["/VERYSILENT", "/NORESTART", "/SP-", "/SPLITTERUPDATE=1"])
         .arg(format!("/DIR={}", parent.display()));
     if !parent.join("unins000.exe").exists() {
         cmd.args(["/PORTABLE=1", "/NOICONS"]);
@@ -220,7 +220,12 @@ fn launch(dir: &Path, a: &Asset) -> io::Result<()> {
     Ok(())
 }
 
-pub fn start(dir: PathBuf, auto: bool, tx: Sender<Value>) -> Sender<String> {
+pub fn start(
+    dir: PathBuf,
+    auto: bool,
+    tx: Sender<Value>,
+    on_launch: impl FnOnce() + Send + 'static,
+) -> Sender<String> {
     let (send, rx) = mpsc::channel::<String>();
     if auto {
         let _ = send.send("update".into());
@@ -244,7 +249,7 @@ pub fn start(dir: PathBuf, auto: bool, tx: Sender<Value>) -> Sender<String> {
                     .as_ref()
                     .ok_or_else(|| io::Error::other("Check for updates first"))?;
                 if action == "download" {
-                    let _ = tx.send(json!({"state":"downloading","version":a.version,"percent":0}));
+                    let _ = tx.send(json!({"state":"downloading","version":a.version,"percent":0,"bytes":0,"total":a.size}));
                     download(&dir, a, &tx)?;
                     return Ok(json!({"state":"ready","version":a.version}));
                 }
@@ -252,6 +257,10 @@ pub fn start(dir: PathBuf, auto: bool, tx: Sender<Value>) -> Sender<String> {
                 launch(&dir, a)?;
                 Ok(json!({"state":"exit"}))
             })();
+            if matches!(&r,Ok(v) if v["state"]=="exit") {
+                on_launch();
+                return;
+            }
             let _ = tx.send(r.unwrap_or_else(
                 |e| json!({"state":"error","retry":action!="update","message":e.to_string()}),
             ));
@@ -287,7 +296,10 @@ mod tests {
         assert!(transfer(&b"bad"[..], &dir, &a, &tx).is_err());
         assert!(!cache(&dir, &a).exists());
         transfer(&b"abc"[..], &dir, &a, &tx).unwrap();
-        assert_eq!(rx.try_iter().last().unwrap()["percent"], 100);
+        let progress = rx.try_iter().last().unwrap();
+        assert_eq!(progress["percent"], 100);
+        assert_eq!(progress["bytes"], 3);
+        assert_eq!(progress["total"], 3);
         verify(&cache(&dir, &a), &a).unwrap();
         cleanup(&dir);
         fs::remove_dir(dir).unwrap();

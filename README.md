@@ -15,7 +15,7 @@ assignments in %LOCALAPPDATA%\Splitter\settings.json.
 
 ## Updating
 
-On launch, Splitter checks the public GitHub Releases API in the background unless disabled in Settings. When a newer stable release is available, use Update in the header. After the SHA-256 check passes, Restart & Apply stops routing, installs the update and reopens Splitter. This may interrupt active connections. The next launch removes completed update installers and abandoned partial downloads. If GitHub is unavailable, retry from Settings.
+On launch, Splitter checks the public GitHub Releases API in the background unless disabled in Settings. When a newer stable release is available, use Update in the header or Settings. Both show download progress inside Splitter. After the SHA-256 check passes, Restart & Apply stops routing, installs the update and reopens Splitter. This may interrupt active connections. The next launch removes completed update installers and abandoned partial downloads. If GitHub is unavailable, retry from Settings.
 
 ## Network tests
 
