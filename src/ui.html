@@ -1,0 +1,857 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+/>
+<style>
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #515155 transparent;
+  }
+  body {
+    color-scheme: dark;
+    --blue: #69b7ff;
+    --green: #60dca1;
+    --dim: #a5a5ad;
+    --line: #2b2b2e;
+    margin: 0;
+    background: #111113;
+    color: #f8f8fa;
+    font:
+      14px "Segoe UI Variable",
+      "Segoe UI",
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 0 30px;
+    user-select: none;
+  }
+  header,
+  nav,
+  button,
+  .flex,
+  label,
+  article,
+  section {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header {
+    padding: 22px 0;
+  }
+  strong {
+    font-size: 23px;
+    font-weight: 650;
+  }
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: none;
+  }
+  #brand {width:34px;height:34px}
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: none;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    padding: 8px 11px;
+    border-radius: 7px;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+  button:hover {
+    background: #ffffff0d;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  button:focus-visible,
+  label:focus-within {
+    outline: 2px solid var(--blue);
+  }
+  .push {
+    margin-left: auto;
+  }
+  #reset {
+    color: var(--dim);
+  }
+  #reset:hover,
+  .danger {
+    color: #ff8178;
+  }
+  #toggle {
+    background: #232326;
+  }
+  #toggle i {
+    background: #515156;
+    width: 34px;
+    height: 20px;
+    border-radius: 12px;
+    padding: 3px;
+  }
+  #toggle i:after {
+    display: block;
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.18s;
+  }
+  #toggle.on i {
+    background: #34bd72;
+  }
+  #toggle.on i:after {
+    transform: translateX(14px);
+  }
+  section {
+    overflow: auto;
+    flex: none;
+    padding-bottom: 5px;
+    gap: 14px;
+  }
+  article {
+    flex: 1;
+    min-width: 320px;
+    border: 1px solid #303034;
+    background: #1b1b1e;
+    border-radius: 8px;
+    padding: 16px 18px;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  article > svg {
+    width: 27px;
+    height: 27px;
+    color: var(--blue);
+  }
+  article:nth-child(even) > svg {
+    color: var(--green);
+  }
+  b {
+    font-weight: 600;
+  }
+  article b {
+    font-size: 16px;
+    display: inline-block;
+    max-width: calc(100% - 17px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  small {
+    display: block;
+    color: var(--dim);
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  article small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  article .push {
+    line-height: 1.9;
+    text-align: right;
+    flex: none;
+  }
+  article .push svg {
+    width: 14px;
+    vertical-align: middle;
+    margin-right: 5px;
+  }
+  .down,
+  .primary,
+  .assigned {
+    color: var(--blue);
+  }
+  .up {
+    color: var(--green);
+  }
+  .muted {
+    color: var(--dim);
+  }
+  .warn {
+    color: #ffc869;
+  }
+  nav {
+    padding: 20px 0 14px;
+  }
+  #tabs,
+  label {
+    background: #222225;
+    padding: 3px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+  #tabs button {
+    height: 30px;
+    font-size: 13px;
+    color: var(--dim);
+    padding: 0 15px;
+  }
+  #tabs .sel {
+    color: white;
+    background: #414145;
+    border-radius: 6px;
+  }
+  label {
+    height: 36px;
+    width: 230px;
+    padding: 0 11px;
+    gap: 8px;
+    color: var(--dim);
+  }
+  input {
+    width: 100%;
+    outline: none;
+    color: white;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) 16% 16% 24% 22px;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+    text-align: left;
+    padding: 0 10px;
+  }
+  #head {
+    font-size: 12px;
+    color: var(--dim);
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--line);
+  }
+  #head button {
+    padding: 4px 0;
+    justify-content: start;
+    width: fit-content;
+    gap: 4px;
+  }
+  #head svg {
+    width: 13px;
+  }
+  #head button:nth-child(2),
+  #head button:nth-child(3) {
+    margin-left: auto;
+  }
+  main {
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+    scrollbar-gutter: stable;
+  }
+  #head {
+    padding-right: 20px;
+  }
+  .row {
+    height: 59px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 400;
+    border-radius: 0;
+  }
+  .row:hover {
+    background: #212124;
+  }
+  .row > svg {
+    color: #77777e;
+  }
+  .row > span:nth-child(2),
+  .row > span:nth-child(3) {
+    text-align: right;
+  }
+  .grid > :nth-child(4) {
+    margin-left: 28px !important;
+  }
+  .cut {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .row b {
+    font-weight: 550;
+  }
+  .row .flex {
+    padding-right: 12px;
+    gap: 12px;
+  }
+  img,
+  .fallback {
+    width: 30px;
+    height: 30px;
+    flex: none;
+  }
+  .fallback {
+    background: #343439;
+    color: #bbb;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+  }
+  footer span.push {
+    max-width: 80%;
+    overflow: auto;
+    max-height: 65px;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  #fallback {
+    max-width: 240px;
+    display: block;
+    color: var(--blue);
+  }
+  footer {
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--dim);
+    min-height: 44px;
+  }
+  footer button {
+    padding: 4px;
+    gap: 6px;
+  }
+  dialog {
+    color: inherit;
+    background: #202023;
+    border: 1px solid #404044;
+    border-radius: 14px;
+    padding: 22px;
+    width: 415px;
+  }
+  dialog::backdrop {
+    background: #0009;
+    backdrop-filter: blur(5px);
+  }
+  dialog strong {
+    font-size: 18px;
+  }
+  p {
+    font-size: 13px;
+    line-height: 1.55;
+    color: #c2c2c7;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  dialog .choice {
+    width: 100%;
+    padding: 13px 8px;
+    justify-content: start;
+    border-top: 1px solid #38383c;
+    border-radius: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .choice > span {
+    min-width: 0;
+  }
+  .empty {
+    padding: 24px;
+    color: var(--dim);
+    text-align: center;
+    flex: 1;
+  }
+  @media (max-width: 830px) {
+    body {
+      padding: 0 16px;
+    }
+    article {
+      padding: 12px;
+      min-width: 302px;
+    }
+    .grid > :nth-child(4) {
+      margin-left: 16px !important;
+    }
+  }
+</style>
+<svg style="display: none">
+  <symbol id="wifi" viewBox="0 0 24 24">
+    <path d="M12 20h.01" />
+    <path d="M2 8.82a15 15 0 0 1 20 0" />
+    <path d="M5 12.859a10 10 0 0 1 14 0" />
+    <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+  </symbol>
+  <symbol id="ethernet-port" viewBox="0 0 24 24">
+    <path d="M10 8v1" />
+    <path d="M14 8v1" />
+    <path d="M18 8v1" />
+    <path
+      d="M19 17a2 2 0 0 0-1.765 1.059l-.47.882A2 2 0 0 1 15 20H9a2 2 0 0 1-1.765-1.059l-.47-.882A2 2 0 0 0 5 17H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2z"
+    />
+    <path d="M6 8v1" />
+  </symbol>
+  <symbol id="network" viewBox="0 0 24 24">
+    <rect x="16" y="16" width="6" height="6" rx="1" />
+    <rect x="2" y="16" width="6" height="6" rx="1" />
+    <rect x="9" y="2" width="6" height="6" rx="1" />
+    <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+    <path d="M12 12V8" />
+  </symbol>
+  <symbol id="app-window" viewBox="0 0 24 24">
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="M14 4v4" />
+    <path d="M18 4v4" />
+    <path d="M2 8h20" />
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <path d="m21 21-4.34-4.34" />
+    <circle cx="11" cy="11" r="8" />
+  </symbol>
+  <symbol id="arrow-down" viewBox="0 0 24 24">
+    <path d="M12 5v14" />
+    <path d="m19 12-7 7-7-7" />
+  </symbol>
+  <symbol id="arrow-up" viewBox="0 0 24 24">
+    <path d="m5 12 7-7 7 7" />
+    <path d="M12 19V5" />
+  </symbol>
+  <symbol id="rotate-ccw" viewBox="0 0 24 24">
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+  </symbol>
+  <symbol id="chevron-right" viewBox="0 0 24 24">
+    <path d="m9 18 6-6-6-6" />
+  </symbol>
+  <symbol id="check" viewBox="0 0 24 24">
+    <path d="M20 6 9 17l-5-5" />
+  </symbol>
+  <symbol id="x" viewBox="0 0 24 24">
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </symbol>
+  <symbol id="shield" viewBox="0 0 24 24">
+    <path
+      d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+    />
+  </symbol>
+  <symbol id="split" viewBox="0 0 24 24">
+    <path d="M16 3h5v5" />
+    <path d="M8 3H3v5" />
+    <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" />
+    <path d="m15 9 6-6" />
+  </symbol>
+  <symbol id="signal" viewBox="0 0 24 24">
+    <path d="M2 20h.01" />
+    <path d="M7 20v-4" />
+    <path d="M12 20v-8" />
+    <path d="M17 20V8" />
+    <path d="M22 4v16" />
+  </symbol>
+  <symbol id="chevron-down" viewBox="0 0 24 24">
+    <path d="m6 9 6 6 6-6" />
+  </symbol>
+</svg>
+<header>
+  <img id="brand" alt="" src="data:image/png;base64,__BRAND__"><strong>Splitter</strong
+  ><button class="push" id="reset"></button
+  ><button id="toggle" role="switch" disabled>Routing off<i></i></button>
+</header>
+<section id="networks"><div class="empty">Checking adapters...</div></section>
+<nav>
+  <button
+    id="fallback"
+    title="Network for apps without a rule"
+    class="cut"
+  ></button>
+  <div class="flex" id="tabs">
+    <button class="sel">Running</button><button>Rules</button>
+  </div>
+  <label class="push"
+    ><input type="search" placeholder="Search apps" aria-label="Search apps"
+  /></label>
+</nav>
+<div id="head" class="grid"></div>
+<main></main>
+<footer class="flex"></footer>
+<dialog></dialog>
+<script>
+  const $ = (q) => document.querySelector(q),
+    ico = (id) => '<svg aria-hidden="true"><use href="#' + id + '"/></svg>',
+    esc = (s) =>
+      String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+  const send = (action, args = {}) =>
+      window.ipc.postMessage(JSON.stringify({ action, ...args })),
+    modal = $("dialog"),
+    icons = {},
+    input = $("input");
+  const file = (p) => p.split("\\").pop(),
+    title = (p) => file(p).replace(/\.exe$/i, ""),
+    kind = (n) =>
+      ico(
+        n.kind === 71
+          ? "wifi"
+          : n.kind === 6
+            ? "ethernet-port"
+            : n.kind === 243
+              ? "signal"
+              : "network",
+      );
+  function rate(b) {
+    if (b == null) return "N/A";
+    let i = 0;
+    while (b >= 1000 && i < 3) {
+      b /= 1000;
+      i++;
+    }
+    return (
+      b.toFixed(i && b < 100 ? 1 : 0) + " " + ["B", "KB", "MB", "GB"][i] + "/s"
+    );
+  }
+  const image = (p) =>
+    icons[p]
+      ? '<img src="data:image/png;base64,' + icons[p] + '">'
+      : '<span class="fallback">' + ico("app-window") + "</span>";
+
+  $("#reset").innerHTML = ico("rotate-ccw") + " Reset";
+  $("label").insertAdjacentHTML("afterbegin", ico("search"));
+  let state,
+    tab = 0,
+    sort = 0,
+    order = 1,
+    selected = null;
+  function popup(body) {
+    modal.innerHTML = body;
+    modal.querySelector(".close").onclick = () => modal.close();
+    if (!modal.open) modal.showModal();
+  }
+  modal.onclose = () => (selected = null);
+  const closeBtn =
+    '<button class="push close" aria-label="Close">' + ico("x") + "</button>";
+  function confirmAction(title, text, btn, action) {
+    popup(
+      '<div class="flex"><strong>' +
+        title +
+        "</strong>" +
+        closeBtn +
+        "</div><p>" +
+        text +
+        '</p><div class="flex"><button class="push">Cancel</button><button class="' +
+        (action === "reset" ? "danger" : "primary") +
+        '">' +
+        btn +
+        "</button></div>",
+    );
+    modal.querySelector(".push:not(.close)").onclick = () => modal.close();
+    modal.querySelector("button:last-child:not(.close)").onclick = () => {
+      send(action);
+      modal.close();
+    };
+  }
+  $("#reset").onclick = () =>
+    confirmAction(
+      "Reset all rules?",
+      "This stops routing, removes all saved assignments and returns connections to Windows. Active transfers may disconnect.",
+      "Reset all",
+      "reset",
+    );
+  $("#toggle").onclick = () => {
+    if (!state.admin) return window.ipc.postMessage("admin");
+    if (state.enabled) return send("toggle");
+    confirmAction(
+      "Start routing?",
+      "Disconnect other VPN tunnels first to avoid routing conflicts. A temporary adapter will handle system traffic. Unassigned apps use the default connection. Offline assignments fall back to Windows. Assigned apps’ existing Internet TCP connections will be closed so they can reconnect. Transfers and games may disconnect. IPv6 stays on Windows.",
+      "Start routing",
+      "toggle",
+    );
+  };
+  $("#fallback").onclick = () => choose("*");
+  function choose(p) {
+    selected = p;
+    const app = state.apps[p],
+      id = state.rules[p]?.[0],
+      nets = Object.entries(state.nets);
+    popup(
+      '<div class="flex">' +
+        image(p) +
+        '<strong class="cut">' +
+        (p === "*" ? "Other apps" : esc(file(p))) +
+        "</strong>" +
+        closeBtn +
+        "</div><p>" +
+        (p === "*"
+          ? "Network for apps without an individual rule."
+          : esc(p) +
+            "<br>" +
+            (app ? "PID " + app.pids.join(", ") : "Not running")) +
+        "</p>" +
+        [[null, null], ...nets]
+          .map(
+            ([key, n]) =>
+              '<button class="choice">' +
+              (n ? kind(n) : ico("network")) +
+              "<span>" +
+              esc(n?.name ?? (p === "*" ? "Windows default" : "Use default")) +
+              "<small>" +
+              esc(n?.ip ?? "No custom rule") +
+              "</small></span>" +
+              (id == key
+                ? '<span class="push primary">' + ico("check") + "</span>"
+                : "") +
+              "</button>",
+          )
+          .join("") +
+        (state.enabled
+          ? '<small class="warn">Affected connections may briefly disconnect.</small>'
+          : ""),
+    );
+    modal.querySelectorAll(".choice").forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          send("set", { path: p, id: i ? nets[i - 1][0] : null });
+          modal.close();
+        }),
+    );
+  }
+  function render() {
+    if (!state) return;
+    const { apps, rules, nets, admin, meter, enabled, live, error } = state;
+    const fallback = rules["*"];
+    const other = fallback
+      ? (nets[fallback[0]]?.name ?? fallback[1] + " (offline)")
+      : "Windows";
+    $("#fallback").textContent = "Other apps: " + other;
+    const count = Object.keys(rules).length;
+    $("#networks").innerHTML =
+      Object.values(nets)
+        .map(
+          (n) =>
+            "<article>" +
+            kind(n) +
+            '<div class="cut"><b title="' +
+            esc(n.name) +
+            '">' +
+            esc(n.name) +
+            '</b><i class="dot"></i><small>' +
+            esc(n.ip) +
+            '</small></div><div class="push"><div><span class="down">' +
+            ico("arrow-down") +
+            "</span>" +
+            rate(n.rate[0]) +
+            '</div><div><span class="up">' +
+            ico("arrow-up") +
+            "</span>" +
+            rate(n.rate[1]) +
+            "</div></div></article>",
+        )
+        .join("") ||
+      '<div class="empty">No connected adapters with a gateway</div>';
+    const t = $("#toggle");
+    t.classList.toggle("on", enabled);
+    t.setAttribute("aria-checked", enabled);
+    t.disabled = !count;
+    t.title = !count
+      ? "Choose a network for an app first"
+      : !admin
+        ? "Reopen as administrator"
+        : "Toggle routing";
+    t.innerHTML =
+      (enabled
+        ? live
+          ? "IPv4 routing on"
+          : state.starting
+            ? "Starting..."
+            : "Waiting for network"
+        : "Routing off") + "<i></i>";
+    const field = (p, i) =>
+      [
+        title(p).toLowerCase(),
+        apps[p]?.rate[0] ?? 0,
+        apps[p]?.rate[1] ?? 0,
+        nets[rules[p]?.[0]]?.name ?? rules[p]?.[1] ?? "",
+      ][i];
+    const rows = Object.keys(tab ? rules : apps)
+      .filter((p) => p !== "*")
+      .filter((p) => p.toLowerCase().includes(input.value.trim().toLowerCase()))
+      .sort(
+        (a, b) =>
+          order *
+          (typeof field(a, sort) === "string"
+            ? field(a, sort).localeCompare(field(b, sort))
+            : field(a, sort) - field(b, sort)),
+      );
+    $("#tabs").children[1].textContent =
+      "Rules (" + (count - Number(!!fallback)) + ")";
+    const keys = ["Application", "Download", "Upload", "Network"];
+    $("#head").innerHTML = keys
+      .map(
+        (k, i) =>
+          "<button>" +
+          (i === 1 || i === 2
+            ? '<span class="' +
+              (i === 1 ? "down" : "up") +
+              '">' +
+              ico(i === 1 ? "arrow-down" : "arrow-up") +
+              "</span>"
+            : "") +
+          k +
+          (i === sort ? (order === 1 ? " &#9652;" : " &#9662;") : "") +
+          "</button>",
+      )
+      .join("");
+    $("#head")
+      .querySelectorAll("button")
+      .forEach(
+        (el, i) =>
+          (el.onclick = () => {
+            order = sort === i ? -order : i === 0 ? 1 : -1;
+            sort = i;
+            render();
+          }),
+      );
+    const main = $("main");
+    const focus = document.activeElement.dataset.path;
+    main.innerHTML =
+      rows
+        .map((p) => {
+          const a = apps[p],
+            r = rules[p],
+            n = nets[r?.[0]];
+          return (
+            '<button class="grid row" data-path="' +
+            esc(p) +
+            '" title="' +
+            esc(p) +
+            '"><span class="flex cut">' +
+            image(p) +
+            '<span class="cut"><b>' +
+            esc(title(p)) +
+            "</b><small>" +
+            (!a
+              ? "Not running"
+              : a.pids.length > 1
+                ? a.pids.length + " processes"
+                : "PID " + a.pids[0]) +
+            "</small></span></span>" +
+            [0, 1]
+              .map(
+                (i) =>
+                  '<span class="' +
+                  (a?.rate[i] ? (i ? "up" : "down") : "muted") +
+                  '">' +
+                  (!a ? "&ndash;" : rate(meter ? a.rate[i] : null)) +
+                  "</span>",
+              )
+              .join("") +
+            '<span class="cut ' +
+            (!r ? "muted" : n ? "assigned" : "warn") +
+            '">' +
+            (r
+              ? esc(n?.name ?? r[1]) + (n ? "" : " (offline)")
+              : fallback
+                ? esc(other)
+                : "Default") +
+            (state.observed?.[p]?'<small class="up">Active: '+esc(state.observed[p])+'</small>':live&&r?'<small>Waiting for traffic</small>':"") +
+            "</span>" +
+            ico("chevron-right") +
+            "</button>"
+          );
+        })
+        .join("") ||
+      '<div class="empty">' +
+        (input.value
+          ? "No matching apps"
+          : tab
+            ? "No saved rules"
+            : "No accessible apps") +
+        "</div>";
+    if (focus)
+      Array.from(main.children)
+        .find((el) => el.dataset.path === focus)
+        ?.focus({ preventScroll: true });
+    const offline = Object.values(rules)
+      .filter(([key]) => !nets[key])
+      .map(([, name]) => name);
+    const issue =
+      error ||
+      (offline.length
+        ? [...new Set(offline)].join(", ") + " offline. Using default."
+        : "");
+    $("footer").title = issue;
+    $("footer").innerHTML =
+      "<span>" +
+      rows.length +
+      " " +
+      (tab ? "rules" : "apps") +
+      '</span><span class="push ' +
+      (issue ? "warn" : "") +
+      '">' +
+      esc(
+        issue ||
+          (state.starting
+            ? "Checking tunnel..."
+            : !meter
+              ? "Admin required for app speeds"
+              : enabled
+                ? live
+                  ? "Routing enabled"
+                  : "Waiting for assigned networks"
+                : "Windows default routing"),
+      ) +
+      "</span>" +
+      (!admin
+        ? '<button class="primary">' +
+          ico("shield") +
+          " Run as administrator</button>"
+        : "");
+    if (!admin)
+      $("footer button").onclick = () => window.ipc.postMessage("admin");
+  }
+  $("main").onclick = (e) => {
+    const row = e.target.closest("button");
+    if (row) choose(row.dataset.path);
+  };
+  input.oninput = render;
+  Array.from($("#tabs").children).forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        tab = i;
+        $("#tabs .sel").classList.remove("sel");
+        b.classList.add("sel");
+        input.value = "";
+        $("main").scrollTop = 0;
+        render();
+      }),
+  );
+  window.update = (s) => {
+    const identity = (n) =>
+      Object.entries(n).map(([k, v]) => [k, v.name, v.ip]);
+    const changed =
+      JSON.stringify(identity(s.nets)) !==
+      JSON.stringify(identity(state?.nets ?? {}));
+    Object.assign(icons, s.icons);
+    state = s;
+    render();
+    if (selected && modal.open && changed) choose(selected);
+  };
+  window.ipc?.postMessage("ready");
+</script>

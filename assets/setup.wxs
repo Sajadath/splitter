@@ -1,0 +1,30 @@
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+ <Product Id="E05532D1-9B0C-42F9-BED3-B6D57F55C046" Name="Splitter" Manufacturer="Splitter" Language="1033" Version="0.3.0" UpgradeCode="176C32E5-09D2-40EC-9153-0C15B231FA73">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"/>
+  <MajorUpgrade DowngradeErrorMessage="A newer version of Splitter is installed."/>
+  <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
+  <Icon Id="Splitter.exe" SourceFile="assets\Splitter.ico"/>
+  <Property Id="ARPPRODUCTICON" Value="Splitter.exe"/>
+  <Directory Id="TARGETDIR" Name="SourceDir">
+   <Directory Id="ProgramMenuFolder"/>
+   <Directory Id="ProgramFiles64Folder">
+    <Directory Id="INSTALLDIR" Name="Splitter">
+     <Component Id="Application" Guid="*" Win64="yes">
+      <File Id="App" Source="release\Splitter\Splitter.exe" KeyPath="yes">
+       <Shortcut Id="Start" Directory="ProgramMenuFolder" Name="Splitter" WorkingDirectory="INSTALLDIR" Advertise="yes" Icon="Splitter.exe"/>
+      </File>
+     </Component>
+     <Component Id="Engine" Guid="*" Win64="yes"><File Source="release\Splitter\sing-box.exe" KeyPath="yes"/></Component>
+     <Component Id="Library" Guid="*" Win64="yes"><File Source="release\Splitter\libcronet.dll" KeyPath="yes"/></Component>
+     <Component Id="Notes" Guid="*" Win64="yes"><File Source="release\Splitter\README.md" KeyPath="yes"/></Component>
+     <Component Id="Lucide" Guid="*" Win64="yes"><File Source="release\Splitter\LICENSE-Lucide.txt" KeyPath="yes"/></Component>
+     <Component Id="License" Guid="*" Win64="yes"><File Source="release\Splitter\LICENSE" KeyPath="yes"/></Component>
+    </Directory>
+   </Directory>
+  </Directory>
+  <Feature Id="Core" Title="Splitter" Level="1">
+   <ComponentRef Id="Application"/><ComponentRef Id="Engine"/><ComponentRef Id="Library"/>
+   <ComponentRef Id="Notes"/><ComponentRef Id="Lucide"/><ComponentRef Id="License"/>
+  </Feature>
+ </Product>
+</Wix>

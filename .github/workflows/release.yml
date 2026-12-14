@@ -1,0 +1,54 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - name: Test Rust build
+        run: cargo test --locked --release
+      - name: Build offline installer and ZIP
+        run: ./package.ps1
+      - name: Test install and removal
+        run: ./tests/installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: splitter-windows
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            release/Splitter-Setup.exe
+            release/Splitter-Portable.zip
+            release/SHA256SUMS.txt
+
+  draft:
+    needs: package
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: splitter-windows
+      - name: Create draft with verified binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Splitter $GITHUB_REF_NAME" \
+            --notes "Windows x64. Download Splitter-Setup.exe for offline installation, or extract Splitter-Portable.zip if WebView2 is already installed. Unsigned build. Exit older versions before setup. Remove the legacy MSI first." \
+            Splitter-Setup.exe Splitter-Portable.zip SHA256SUMS.txt
