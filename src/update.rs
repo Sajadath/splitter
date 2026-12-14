@@ -13,6 +13,7 @@ use std::{
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REPO: &str = "Sajadath/splitter";
 struct Asset {
+    name: String,
     version: String,
     size: u64,
     digest: String,
@@ -29,7 +30,18 @@ fn version(s: &str) -> Option<[u32; 3]> {
     }
     parts.next().is_none().then_some(nums)
 }
-fn release(v: &Value) -> io::Result<Option<Asset>> {
+// Match the two routing binaries bundled by package.ps1, even across skipped releases.
+fn app_package(dir: &Path) -> io::Result<String> {
+    let mut name = String::from("Splitter-Update");
+    for file in ["sing-box.exe", "libcronet.dll"] {
+        let mut hash = Sha256::new();
+        io::copy(&mut File::open(dir.join(file))?, &mut hash)?;
+        name.push('-');
+        name.push_str(&format!("{:x}", hash.finalize())[..16]);
+    }
+    Ok(format!("{name}.exe"))
+}
+fn release(v: &Value, dir: &Path) -> io::Result<Option<Asset>> {
     let tag = v["tag_name"]
         .as_str()
         .and_then(|t| t.strip_prefix('v'))
@@ -38,13 +50,23 @@ fn release(v: &Value) -> io::Result<Option<Asset>> {
     if v["draft"] != false || v["prerelease"] != false || remote <= version(VERSION).unwrap() {
         return Ok(None);
     }
-    let a = v["assets"]
+    let assets = v["assets"]
         .as_array()
-        .and_then(|a| {
-            a.iter()
-                .find(|x| x["name"] == "Splitter-Setup.exe" && x["state"] == "uploaded")
-        })
-        .ok_or_else(|| io::Error::other("Installer not available"))?;
+        .ok_or_else(|| io::Error::other("No update packages"))?;
+    let (name, a) = [
+        app_package(dir).ok(),
+        Some("Splitter-Update-Engine.exe".into()),
+        Some("Splitter-Setup.exe".into()),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|name| {
+        assets
+            .iter()
+            .find(|x| x["name"] == name && x["state"] == "uploaded")
+            .map(|a| (name, a))
+    })
+    .ok_or_else(|| io::Error::other("Installer not available"))?;
     let digest = a["digest"]
         .as_str()
         .and_then(|d| d.strip_prefix("sha256:"))
@@ -57,6 +79,7 @@ fn release(v: &Value) -> io::Result<Option<Asset>> {
         return Err(io::Error::other("Invalid installer metadata"));
     }
     Ok(Some(Asset {
+        name,
         version: tag.into(),
         size,
         digest: digest.to_lowercase(),
@@ -92,7 +115,10 @@ fn latest() -> io::Result<Option<Asset>> {
             "Cannot reach GitHub Releases. Try again later.",
         ));
     }
-    release(&serde_json::from_slice(&res.stdout)?)
+    release(
+        &serde_json::from_slice(&res.stdout)?,
+        std::env::current_exe()?.parent().unwrap(),
+    )
 }
 fn cache(dir: &Path, a: &Asset) -> PathBuf {
     dir.join(format!("Splitter-{}.exe", a.version))
@@ -187,8 +213,8 @@ fn download(dir: &Path, a: &Asset, tx: &Sender<Value>) -> io::Result<()> {
             "45",
         ])
         .arg(format!(
-            "https://github.com/{REPO}/releases/download/v{}/Splitter-Setup.exe",
-            a.version
+            "https://github.com/{REPO}/releases/download/v{}/{}",
+            a.version, a.name
         ))
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -211,7 +237,7 @@ fn launch(dir: &Path, a: &Asset) -> io::Result<()> {
     let exe = std::env::current_exe()?;
     let parent = exe.parent().unwrap();
     let mut cmd = Command::new(path);
-    cmd.args(["/VERYSILENT", "/NORESTART", "/SP-", "/SPLITTERUPDATE=1"])
+    cmd.args(["/SILENT", "/NORESTART", "/SP-", "/SPLITTERUPDATE=1"])
         .arg(format!("/DIR={}", parent.display()));
     if !parent.join("unins000.exe").exists() {
         cmd.args(["/PORTABLE=1", "/NOICONS"]);
@@ -242,7 +268,7 @@ pub fn start(
                         return Ok(json!({"state":"current"}));
                     };
                     return Ok(
-                        json!({"state":if verify(&cache(&dir,a),a).is_ok(){"ready"}else{"available"},"version":a.version}),
+                        json!({"state":if verify(&cache(&dir,a),a).is_ok(){"ready"}else{"available"},"version":a.version,"total":a.size}),
                     );
                 }
                 let a = asset
@@ -274,13 +300,31 @@ mod tests {
     #[test]
     fn stable_only() {
         let mut v = json!({"tag_name":"v16.0.0","draft":false,"prerelease":false,"assets":[{"name":"Splitter-Setup.exe","state":"uploaded","size":123,"digest":format!("sha256:{}","a".repeat(64))}]});
-        assert!(release(&v).unwrap().is_some());
+        assert!(release(&v, Path::new("missing")).unwrap().is_some());
         v["draft"] = json!(true);
-        assert!(release(&v).unwrap().is_none());
+        assert!(release(&v, Path::new("missing")).unwrap().is_none());
         v["draft"] = json!(false);
         v["tag_name"] = json!("v0.4.0");
-        assert!(release(&v).unwrap().is_none());
+        assert!(release(&v, Path::new("missing")).unwrap().is_none());
         assert!(version("../x").is_none());
+    }
+    #[test]
+    fn component_selection() {
+        let dir = std::env::temp_dir().join(format!("splitter-selection-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("sing-box.exe"), b"abc").unwrap();
+        fs::write(dir.join("libcronet.dll"), b"abc").unwrap();
+        let small = "Splitter-Update-ba7816bf8f01cfea-ba7816bf8f01cfea.exe";
+        let engine = "Splitter-Update-Engine.exe";
+        let assets=["Splitter-Setup.exe",engine,small].map(|name|json!({"name":name,"size":123,"state":"uploaded","digest":format!("sha256:{}","f".repeat(64))}));
+        let v = json!({"tag_name":"v15.0.0","draft":false,"prerelease":false,"assets":assets});
+        assert_eq!(release(&v, &dir).unwrap().unwrap().name, small);
+        fs::write(dir.join("libcronet.dll"), b"changed").unwrap();
+        assert_eq!(release(&v, &dir).unwrap().unwrap().name, engine);
+        for file in ["sing-box.exe", "libcronet.dll"] {
+            fs::remove_file(dir.join(file)).unwrap();
+        }
+        fs::remove_dir(dir).unwrap();
     }
     #[test]
     fn verified_cache() {
@@ -289,6 +333,7 @@ mod tests {
         fs::create_dir(&dir).unwrap();
         let (tx, rx) = mpsc::channel();
         let a = Asset {
+            name: "Splitter-Setup.exe".into(),
             version: VERSION.into(),
             size: 3,
             digest: format!("{:x}", Sha256::digest(b"abc")),

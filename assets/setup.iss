@@ -18,7 +18,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\release
+#ifdef UpdateName
+OutputBaseFilename={#UpdateName}
+#else
 OutputBaseFilename=Splitter-Setup
+#endif
 SetupIconFile=Splitter.ico
 WizardStyle=modern dark
 WizardSmallImageFile=Splitter.png
@@ -36,10 +40,14 @@ CreateUninstallRegKey=not IsPortable
 
 [Files]
 Source: "Splitter.ico"; DestDir: "{app}"; DestName: "Splitter-Ring.ico"; Flags: ignoreversion
+#ifndef UpdateName
 Source: "..\target\WebView2.exe"; Flags: dontcopy nocompression
+#endif
 Source: "..\release\Splitter\Splitter.exe"; DestDir: "{app}"; Flags: ignoreversion
+#ifndef AppOnly
 Source: "..\release\Splitter\sing-box.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\Splitter\libcronet.dll"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 Source: "..\release\Splitter\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\Splitter\LICENSE-Lucide.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\Splitter\README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -52,6 +60,10 @@ Filename: "{app}\Splitter.exe"; Parameters: "--handoff"; Flags: nowait; Check: I
 Filename: "{app}\Splitter.exe"; Description: "Open Splitter"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Messages]
+#ifdef UpdateName
+WizardInstalling=Updating Splitter
+InstallingLabel=Installing Splitter {#Version}. Splitter will reopen when the update finishes.
+#endif
 WizardReady=Install Splitter
 ReadyLabel1=Choose which connection each Windows app uses.
 ReadyLabel2a=Select Install to set up Splitter on this computer.
@@ -96,9 +108,14 @@ begin
     Result := 'Uninstall the previous MSI edition of Splitter in Windows Settings before continuing. Saved rules are retained.';
     exit;
   end;
+#ifdef UpdateName
+  if not FileExists(ExpandConstant('{app}\Splitter.exe')) then
+    Result := 'This package requires an existing Splitter installation.';
+#else
   if HasRuntime then exit;
   WizardForm.PreparingLabel.Caption := 'Installing Microsoft Edge WebView2 Runtime...';
   ExtractTemporaryFile('WebView2.exe');
   if not Exec(ExpandConstant('{tmp}\WebView2.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Status) or not HasRuntime then
     Result := 'WebView2 could not be installed. Install Microsoft Edge WebView2 Runtime and retry. Code: ' + IntToStr(Status);
+#endif
 end;

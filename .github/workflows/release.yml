@@ -23,6 +23,8 @@ jobs:
         run: ./package.ps1
       - name: Test install and removal
         run: ./tests/installer.ps1
+      - name: Test component updates
+        run: ./tests/updates.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: splitter-windows
@@ -31,6 +33,7 @@ jobs:
           path: |
             release/Splitter-Setup.exe
             release/Splitter-Portable.zip
+            release/Splitter-Update-*.exe
             release/SHA256SUMS.txt
 
   draft:
@@ -51,4 +54,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "Splitter $GITHUB_REF_NAME" \
             --notes "Windows x64. Download Splitter-Setup.exe for offline installation, or extract Splitter-Portable.zip if WebView2 is already installed. Unsigned build. Exit older versions before setup. Remove the legacy MSI first." \
-            Splitter-Setup.exe Splitter-Portable.zip SHA256SUMS.txt
+            Splitter-Setup.exe Splitter-Portable.zip Splitter-Update-*.exe SHA256SUMS.txt

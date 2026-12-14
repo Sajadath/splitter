@@ -42,5 +42,13 @@ if (!(Test-Path $iscc)) {
 }
 & $iscc -q "-dVersion=$version" assets\setup.iss
 if ($LASTEXITCODE) {throw "Setup compilation failed"}
-Get-FileHash release\Splitter-Setup.exe,$zip | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content release\SHA256SUMS.txt -Encoding ascii
+$engineKeys = foreach ($file in 'sing-box.exe','libcronet.dll') {
+    (Get-FileHash "$dest\$file").Hash.Substring(0,16).ToLowerInvariant()
+}
+$appUpdate = "Splitter-Update-" + ($engineKeys -join '-')
+& $iscc -q "-dVersion=$version" "-dUpdateName=$appUpdate" "-dAppOnly=1" assets\setup.iss
+if ($LASTEXITCODE) {throw "App update compilation failed"}
+& $iscc -q "-dVersion=$version" "-dUpdateName=Splitter-Update-Engine" assets\setup.iss
+if ($LASTEXITCODE) {throw "Engine update compilation failed"}
+Get-FileHash release\Splitter-Setup.exe,$zip,"release\$appUpdate.exe",release\Splitter-Update-Engine.exe | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content release\SHA256SUMS.txt -Encoding ascii
 

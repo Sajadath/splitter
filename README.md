@@ -74,7 +74,7 @@ A server may filter ping requests even when downloads work. For a fair compariso
 
 ## Updates and controls
 
-- **Update in place:** Splitter checks GitHub for stable releases at launch unless disabled in Settings. Choose **Update** in the header or Settings to download inside the app. After SHA-256 verification, **Restart & Apply** stops routing, installs the update and reopens Splitter. The next launch removes used installers and abandoned partial downloads.
+- **Update in place:** Splitter checks GitHub for stable releases at launch unless disabled in Settings. Choose **Update** in the header or Settings to download inside the app. Starting with v0.6.3, Splitter selects a small app package when the installed routing binaries match. Otherwise it requests the engine bundle, falling back to the offline installer for older releases. After SHA-256 verification, **Restart & Apply** stops routing and closes Splitter. A separate progress window shows installation before Splitter reopens. The next launch removes used installers and abandoned partial downloads.
 - **Keep routing in the background:** enable **Close window to tray** in Settings. Click the tray icon to restore the window. Choose **Quit** from the tray menu to stop routing and keep your rules.
 - **Start over:** **Reset rules** removes assignments across profiles. **Settings > Reset all** also clears preferences and favorites. Settings are stored in `%LOCALAPPDATA%\Splitter\settings.json`.
 

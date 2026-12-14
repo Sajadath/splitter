@@ -2130,12 +2130,16 @@
           downloading:
             u.percent === 100 ? "Verifying..." : (u.percent || 0) + "%",
           error: "Update failed",
-          applying: "Restarting...",
+          applying: "Preparing install...",
         }[phase] || "";
       $("upgradeInfo").textContent = label;
       $("upgrade").title = u.message || u.version || "";
-      $("updateBar").hidden = !busy;
-      $("updateBar").value = u.percent || 0;
+      function showProgress(bar) {
+        bar.hidden = !busy && phase !== "applying";
+        if (phase === "applying") bar.removeAttribute("value");
+        else bar.value = u.percent || 0;
+      }
+      showProgress($("updateBar"));
       const button = $("upgradeNow");
       button.hidden = !(available || ready || retry);
       button.innerHTML =
@@ -2144,6 +2148,10 @@
       const act = () => {
         button.disabled = true;
         if ($("update")) $("update").disabled = true;
+        if (ready) {
+          s.update = { ...u, state: "applying" };
+          updateHeader();
+        }
         send(
           ready ? "applyUpdate" : available || retry ? "download" : "update",
         );
@@ -2154,8 +2162,7 @@
         const control = $("update"),
           progress = $("settingsProgress");
         const locked = busy || phase === "checking" || phase === "applying";
-        progress.hidden = !busy;
-        progress.value = u.percent || 0;
+        showProgress(progress);
         control.disabled = locked;
         control.onclick = act;
         control.innerHTML = locked
@@ -2170,7 +2177,7 @@
           (busy && u.total
             ? mb(u.bytes) + " of " + mb(u.total)
             : available || ready
-              ? "Splitter " + u.version + " · " + label
+              ? "Splitter " + u.version + " · " + label + (available && u.total ? " · " + mb(u.total) : "")
               : label);
       }
     }
