@@ -32,6 +32,8 @@ pub struct Settings {
     pub startup: bool,
     pub restore: bool,
     pub enabled: bool,
+    pub combine: bool,
+    pub selected: Option<BTreeSet<String>>,
     pub eco: bool,
     pub notifications: bool,
     pub updates: bool,
@@ -48,6 +50,8 @@ impl Default for Settings {
             startup: false,
             restore: false,
             enabled: false,
+            combine: false,
+            selected: None,
             eco: true,
             notifications: true,
             updates: true,
@@ -56,6 +60,15 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub fn members(&self, nets: &Nets, health: &Map<String, bool>) -> Vec<u32> {
+        nets.iter()
+            .filter(|(id, _)| {
+                self.selected.as_ref().is_none_or(|set| set.contains(*id))
+                    && (!self.health || health.get(*id) != Some(&false))
+            })
+            .map(|(_, n)| n.index)
+            .collect()
+    }
     pub fn expire(&mut self) -> bool {
         let mut changed = false;
         for p in self.profiles.values_mut() {
@@ -66,6 +79,9 @@ impl Settings {
         changed
     }
     pub fn effective(&self, nets: &Nets, health: &Map<String, bool>) -> Rules {
+        if self.combine {
+            return Rules::new();
+        }
         let available =
             |id: &str| nets.contains_key(id) && (!self.health || health.get(id) != Some(&false));
         let mut out = Rules::new();

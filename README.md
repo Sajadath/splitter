@@ -19,7 +19,9 @@ On launch, Splitter checks the public GitHub Releases API in the background unle
 
 ## Network tests
 
-Run tests individually or simultaneously. A full speed test transfers approximately 10 MB per adapter. ICMP replies can be filtered. Speed tests contact Cloudflare or a selected LibreSpeed server. Health checks use TCP probes to 1.1.1.1 and 8.8.8.8 and can be disabled.
+**Combine** pauses all app rules and limits. Choose all available networks or a subset. New captured IPv4 TCP connections rotate between selected adapters, retrying another on connect failure. UDP uses the first available selection. Multiple simultaneous downloads or segmented transfers can use more than one link; single connections cannot exceed one link's capacity. Changes to the active pool can interrupt sessions. With no usable selection the tunnel stops and Windows routing resumes until a link returns.
+
+Run tests individually or simultaneously. A full speed test transfers approximately 2.5 MB per adapter. ICMP replies can be filtered. Speed tests contact Cloudflare or a selected LibreSpeed server. Health checks use TCP probes to 1.1.1.1 and 8.8.8.8 and can be disabled.
 
 The list shows connected adapters with a gateway, not a guarantee of internet reachability.
 USB tethering may appear as Ethernet. Rules follow the adapter, not a Wi-Fi SSID.

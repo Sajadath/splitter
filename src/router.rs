@@ -16,6 +16,7 @@ use std::{net::TcpListener, path::PathBuf, time::Duration};
 pub struct Plan {
     pub links: BTreeMap<String, String>,
     pub rules: Rules,
+    pub pool: Vec<u32>,
     pub limits: crate::limit::Limits,
     relays: Vec<crate::limit::Relay>,
     dir: PathBuf,
@@ -36,6 +37,14 @@ impl Plan {
         rules: &Rules,
         limits: crate::limit::Limits,
     ) -> io::Result<Self> {
+        Self::build(nets, rules, limits, vec![])
+    }
+    pub fn build(
+        nets: &Nets,
+        rules: &Rules,
+        limits: crate::limit::Limits,
+        pool: Vec<u32>,
+    ) -> io::Result<Self> {
         let addr = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
         let mut key = [0u8; 32];
         getrandom::getrandom(&mut key).map_err(|_| io::Error::other("No random source"))?;
@@ -48,6 +57,18 @@ impl Plan {
         ];
         let mut routes = vec![json!({"rule_set":"blocked","action":"reject"})];
         let mut relays = vec![];
+        if let Some(first) = pool.first() {
+            let primary = nets
+                .values()
+                .position(|n| n.index == *first)
+                .ok_or_else(|| io::Error::other("Network disconnected"))?;
+            let relay = crate::limit::Relay::pool(pool.clone(), 0, 0, secret.clone())?;
+            out.push(json!({"type":"socks","tag":"combine","server":"127.0.0.1","server_port":relay.port,"version":"5","username":"split","password":secret}));
+            routes.push(json!({"network":"tcp","action":"route","outbound":"combine"}));
+            routes
+                .push(json!({"network":"udp","action":"route","outbound":format!("nic{primary}")}));
+            relays.push(relay);
+        }
         for (i, (path, (index, down, up, _))) in limits.iter().enumerate() {
             let tag = format!("rate{i}");
             let relay = crate::limit::Relay::start(*index, *down, *up, secret.clone())?;
@@ -70,6 +91,7 @@ impl Plan {
  "outbounds":out,"route":{"auto_detect_interface":true,"rule_set":sets,"rules":routes,"final":"other"}});
         let mut p = Self {
             links: links(nets),
+            pool,
             limits,
             relays,
             rules: Rules::new(),

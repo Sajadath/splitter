@@ -162,3 +162,121 @@ fn live_traffic() {
     }
     panic!("No ETW upload/download pair for the test process");
 }
+
+#[test]
+fn combine_membership() {
+    let mut nets = Nets::new();
+    for (id, index) in [("a", 3), ("b", 7), ("c", 8)] {
+        nets.entry(id.into()).or_default().index = index;
+    }
+    let mut cfg = Settings::default();
+    cfg.profiles.get_mut("Default").unwrap().insert(
+        "browser".into(),
+        settings::Rule {
+            id: "a".into(),
+            ..Default::default()
+        },
+    );
+    let mut health = std::collections::BTreeMap::new();
+    assert_eq!(cfg.members(&nets, &health), [3, 7, 8]);
+    cfg.combine = true;
+    cfg.selected = Some(["a".into(), "c".into()].into());
+    assert_eq!(cfg.members(&nets, &health), [3, 8]);
+    assert!(cfg.effective(&nets, &health).is_empty());
+    health.insert("c".into(), false);
+    assert_eq!(cfg.members(&nets, &health), [3]);
+    nets.remove("a");
+    assert!(cfg.members(&nets, &health).is_empty());
+    health.clear();
+    assert_eq!(cfg.members(&nets, &health), [8]);
+}
+
+#[test]
+#[ignore = "requires two online adapters and packaged helper"]
+fn combine_live() {
+    let nets = networks(&Nets::new(), 1.);
+    let pool = Settings::default().members(&nets, &Default::default());
+    assert!(pool.len() >= 2);
+    let mut plan = Plan::build(&nets, &Rules::new(), Default::default(), pool).unwrap();
+    let addr = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    plan.cfg["inbounds"] = json!([{"type":"http","listen":"127.0.0.1","listen_port":addr.port()}]);
+    let mut r = Router::run(
+        plan,
+        std::fs::canonicalize("release/Splitter/sing-box.exe").unwrap(),
+    )
+    .unwrap();
+    for _ in 0..60 {
+        if r.plan.flows().is_ok() {
+            break;
+        }
+        if r.child.try_wait().unwrap().is_some() {
+            panic!("{}", r.error(true))
+        }
+        sleep(Duration::from_millis(100))
+    }
+    use std::net::ToSocketAddrs;
+    let ip = ("speed.cloudflare.com", 443)
+        .to_socket_addrs()
+        .unwrap()
+        .find(|x| x.is_ipv4())
+        .unwrap()
+        .ip();
+    std::thread::scope(|scope| {
+        for n in nets.values() {
+            scope.spawn(move || {
+                let result = std::process::Command::new("curl.exe")
+                    .args([
+                        "-q",
+                        "-fsS",
+                        "--max-time",
+                        "18",
+                        "--interface",
+                        &n.ip,
+                        "--noproxy",
+                        "*",
+                        "-o",
+                        "NUL",
+                        "-w",
+                        "%{local_ip}",
+                        "https://speed.cloudflare.com/__down?bytes=128000",
+                    ])
+                    .output()
+                    .unwrap();
+                assert!(
+                    result.status.success(),
+                    "{}: {}",
+                    n.name,
+                    String::from_utf8_lossy(&result.stderr)
+                );
+                assert_eq!(String::from_utf8_lossy(&result.stdout), n.ip);
+                eprintln!("{} direct transfer OK", n.name);
+                let result = std::process::Command::new("curl.exe")
+                    .args([
+                        "-q",
+                        "-fsS",
+                        "--max-time",
+                        "18",
+                        "--connect-to",
+                        &format!("speed.cloudflare.com:443:{ip}:443"),
+                        "--proxy",
+                        &format!("http://{addr}"),
+                        "--noproxy",
+                        "",
+                        "-o",
+                        "NUL",
+                        "https://speed.cloudflare.com/__down?bytes=128000",
+                    ])
+                    .output()
+                    .unwrap();
+                assert!(
+                    result.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&result.stderr)
+                );
+            });
+        }
+    });
+}

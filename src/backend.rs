@@ -20,6 +20,12 @@ pub fn tick(
     let mut engine = slot.take();
     let mut error = String::new();
     let rules = cfg.effective(nets, health);
+    let pool = if cfg.combine {
+        cfg.members(nets, health)
+    } else {
+        vec![]
+    };
+    let available = !nets.is_empty() && (!cfg.combine || !pool.is_empty());
     let limits = limit::limits(cfg, nets, &rules);
     if let Some(r) = &mut engine {
         if let Ok(Some(code)) = r.child.try_wait() {
@@ -28,15 +34,15 @@ pub fn tick(
         }
     }
     if !enabled
-        || nets.is_empty()
-        || engine
-            .as_ref()
-            .is_some_and(|r| r.plan.links != links(&nets) || r.plan.limits != limits)
+        || !available
+        || engine.as_ref().is_some_and(|r| {
+            r.plan.links != links(&nets) || r.plan.limits != limits || r.plan.pool != pool
+        })
     {
         engine = None;
     }
-    if enabled && engine.is_none() && !nets.is_empty() {
-        match Plan::with_limits(&nets, &rules, limits)
+    if enabled && engine.is_none() && available {
+        match Plan::build(nets, &rules, limits, pool)
             .and_then(|p| Router::run(p, std::env::current_exe()?.with_file_name("sing-box.exe")))
         {
             Ok(r) => engine = Some(r),
@@ -86,7 +92,7 @@ pub fn tick(
                                 .and_then(|i| r.plan.links.values().nth(i))
                                 .map(String::as_str)
                                 .or_else(|| r.plan.limits.get(path).map(|v| v.3.as_str()))
-                                .unwrap_or("Windows");
+                                .unwrap_or(if cfg.combine { "Combine" } else { "Windows" });
                             observed.insert(path.into(), name.into());
                         }
                     }

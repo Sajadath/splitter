@@ -2,7 +2,7 @@ use std::{
     io::{self, Read, Write},
     net::{Shutdown, TcpListener, TcpStream},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc, Mutex,
     },
     thread,
@@ -56,19 +56,27 @@ impl Pace {
 }
 struct Config {
     secret: String,
-    index: u32,
+    indices: Vec<u32>,
+    next: AtomicUsize,
     up: Pace,
     down: Pace,
 }
 impl Relay {
     pub fn start(index: u32, down: u32, up: u32, secret: String) -> io::Result<Self> {
+        Self::pool(vec![index], down, up, secret)
+    }
+    pub fn pool(indices: Vec<u32>, down: u32, up: u32, secret: String) -> io::Result<Self> {
+        if indices.is_empty() {
+            return Err(io::Error::other("No available network"));
+        }
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let stop = Arc::new(AtomicBool::new(false));
         let end = stop.clone();
         let cfg = Arc::new(Config {
-            index,
+            indices,
+            next: AtomicUsize::new(0),
             secret,
             down: Pace::new(down),
             up: Pace::new(up),
@@ -123,13 +131,48 @@ fn serve(mut s: TcpStream, cfg: Arc<Config>) -> io::Result<()> {
     }
     let ip: [u8; 4] = bytes(&mut s, 4)?.try_into().unwrap();
     let port = u16::from_be_bytes(bytes(&mut s, 2)?.try_into().unwrap());
-    let server = crate::windows::dial(cfg.index, ip.into(), port)?;
+    let start = cfg.next.fetch_add(1, Ordering::Relaxed) % cfg.indices.len();
+    let server = connect(&cfg.indices, start, |index| {
+        crate::windows::dial(index, ip.into(), port)
+    })
+    .inspect_err(|_| {
+        let _ = s.write_all(&[5, 4, 0, 1, 0, 0, 0, 0, 0, 0]);
+    })?;
     s.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0])?;
     s.set_read_timeout(None)?;
     let (a, b, other) = (s.try_clone()?, server.try_clone()?, cfg.clone());
     thread::Builder::new().spawn(move || pump(a, b, &other.up))?;
     pump(server, s, &cfg.down);
     Ok(())
+}
+fn connect<T>(
+    indices: &[u32],
+    start: usize,
+    mut dial: impl FnMut(u32) -> io::Result<T>,
+) -> io::Result<T> {
+    let mut last = io::Error::other("No available network");
+    for &index in indices[start..].iter().chain(&indices[..start]) {
+        match dial(index) {
+            Ok(socket) => return Ok(socket),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
+}
+#[test]
+fn retry_selected_links() {
+    let mut tried = vec![];
+    let x = connect(&[2, 7, 9], 2, |i| {
+        tried.push(i);
+        if i == 2 {
+            Ok(i)
+        } else {
+            Err(io::ErrorKind::TimedOut.into())
+        }
+    })
+    .unwrap();
+    assert_eq!(x, 2);
+    assert_eq!(tried, [9, 2]);
 }
 fn pump(mut from: TcpStream, mut to: TcpStream, rate: &Pace) {
     let mut buf = [0; 16384];

@@ -93,6 +93,7 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
     let mut nets = Nets::new();
     let mut engine: Option<Router> = None;
     let mut enabled = cfg.restore && cfg.enabled && privileged;
+    cfg.combine &= enabled;
     let mut error = String::new();
     let mut seen = HashSet::new();
     let mut last = Instant::now() - Duration::from_secs(1);
@@ -151,7 +152,7 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
         }
         let rules = cfg.effective(&nets, &health);
 
-        if cfg.profiles[&cfg.profile].is_empty() {
+        if !cfg.combine && cfg.profiles[&cfg.profile].is_empty() {
             enabled = false
         }
         let snapshot = if let Some(pipe) = client.as_mut() {
@@ -172,6 +173,7 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
             *bytes.lock().unwrap() = snapshot.rates;
         }
         enabled = snapshot.enabled;
+        cfg.combine &= enabled;
         let live = snapshot.live;
         if !snapshot.error.is_empty() {
             error = snapshot.error;
@@ -241,7 +243,17 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
         }
         error.clear();
         match m["action"].as_str() {
-            Some("toggle") if privileged && !cfg.profiles[&cfg.profile].is_empty() => {
+            Some("combine") if privileged => {
+                if cfg.members(&nets, &health).len() < 2 {
+                    error = "Select at least two available networks".into();
+                    continue;
+                }
+                enabled = true;
+                cfg.enabled = true;
+                cfg.combine = true;
+            }
+            Some("toggle") if privileged && (enabled || !cfg.profiles[&cfg.profile].is_empty()) => {
+                cfg.combine = false;
                 enabled = !enabled;
                 cfg.enabled = enabled;
             }
@@ -249,6 +261,7 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
                 enabled = false;
                 engine = None;
                 cfg.enabled = false;
+                cfg.combine = false;
                 for profile in cfg.profiles.values_mut() {
                     profile.clear();
                 }
@@ -290,6 +303,14 @@ fn worker(tx: EventLoopProxy<String>, rx: mpsc::Receiver<String>) {
                     } else {
                         cfg.enabled
                     };
+                    new.combine = cfg.combine;
+                    if cfg.combine
+                        && new.selected != cfg.selected
+                        && new.members(&nets, &health).is_empty()
+                    {
+                        error = "Keep at least one available network selected".into();
+                        continue;
+                    }
                     cfg = new;
                 }
             }
@@ -352,6 +373,10 @@ fn main() {
     }
     if !tray::acquire() {
         return;
+    }
+    let app_id: Vec<u16> = "Sajadath.Splitter.Desktop\0".encode_utf16().collect();
+    unsafe {
+        windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(app_id.as_ptr());
     }
     let el = EventLoopBuilder::<String>::with_user_event().build();
     let window = WindowBuilder::new()

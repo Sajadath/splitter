@@ -35,6 +35,7 @@ Uninstallable=not IsPortable
 CreateUninstallRegKey=not IsPortable
 
 [Files]
+Source: "Splitter.ico"; DestDir: "{app}"; DestName: "Splitter-Ring.ico"; Flags: ignoreversion
 Source: "..\target\WebView2.exe"; Flags: dontcopy nocompression
 Source: "..\release\Splitter\Splitter.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\release\Splitter\sing-box.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -44,7 +45,7 @@ Source: "..\release\Splitter\LICENSE-Lucide.txt"; DestDir: "{app}"; Flags: ignor
 Source: "..\release\Splitter\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Splitter"; Filename: "{app}\Splitter.exe"; WorkingDir: "{app}"
+Name: "{autoprograms}\Splitter"; Filename: "{app}\Splitter.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Splitter-Ring.ico"; AppUserModelID: "Sajadath.Splitter.Desktop"
 
 [Run]
 Filename: "{app}\Splitter.exe"; Parameters: "--handoff"; Flags: nowait; Check: IsUpdate

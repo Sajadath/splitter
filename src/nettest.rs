@@ -66,7 +66,7 @@ fn curl() -> Command {
     let mut c = Command::new(
         std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/curl.exe"),
     );
-    c.creation_flags(0x08000000).args([
+    c.creation_flags(0x02000000).args([
         "-q",
         "-fsS",
         "-4",
@@ -181,7 +181,7 @@ fn transfer(ip: &str, url: &str, upload: bool, cancel: &Cancel) -> Result<f64, S
         "--max-filesize",
         "10000000",
         "--write-out",
-        "%{json}",
+        r#"{"local_ip":"%{local_ip}","http_code":"%{http_code}","size_download":%{size_download},"size_upload":%{size_upload},"speed_download":%{speed_download},"speed_upload":%{speed_upload}}"#,
         "--header",
         "Cache-Control: no-cache",
     ]);
@@ -202,7 +202,7 @@ fn transfer(ip: &str, url: &str, upload: bool, cancel: &Cancel) -> Result<f64, S
         .map_err(|e| e.to_string())?;
     if let Some(mut writer) = child.stdin.take() {
         thread::spawn(move || {
-            let _ = writer.write_all(&vec![0u8; 2_000_000]);
+            let _ = writer.write_all(&vec![0u8; 512_000]);
         });
     }
     while child.try_wait().map_err(|e| e.to_string())?.is_none() {
@@ -214,7 +214,7 @@ fn transfer(ip: &str, url: &str, upload: bool, cancel: &Cancel) -> Result<f64, S
         thread::sleep(Duration::from_millis(80));
     }
     let result = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !result.status.success() {
+    if !result.status.success() && result.status.code() != Some(28) {
         return Err(String::from_utf8_lossy(&result.stderr)
             .trim()
             .chars()
@@ -224,10 +224,21 @@ fn transfer(ip: &str, url: &str, upload: bool, cancel: &Cancel) -> Result<f64, S
     let v: Value = serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())?;
     let key = if upload { "upload" } else { "download" };
     if v["local_ip"] != ip
-        || !(200..300).contains(&v["http_code"].as_u64().unwrap_or(0))
-        || v[format!("size_{key}")].as_f64().unwrap_or_default() < 500_000.
+        || !(200..300).contains(
+            &v["http_code"]
+                .as_str()
+                .unwrap_or("")
+                .parse::<u16>()
+                .unwrap_or_default(),
+        )
+        || v[format!("size_{key}")].as_f64().unwrap_or_default() < 64_000.
     {
-        return Err("Could not verify the server response or adapter".into());
+        return Err(if result.status.code() == Some(28) {
+            "Transfer timed out. Try another server."
+        } else {
+            "Could not verify the server response or adapter"
+        }
+        .into());
     }
     Ok(v[format!("speed_{key}")]
         .as_f64()
@@ -257,7 +268,7 @@ pub fn run(n: &Net, m: &Value, cancel: &Cancel, emit: impl Fn(Value)) -> Result<
         (
             host,
             Some([
-                format!("{root}/garbage.php?ckSize=7"),
+                format!("{root}/garbage.php?ckSize=2"),
                 format!("{root}/empty.php"),
             ]),
         )
@@ -277,13 +288,15 @@ pub fn run(n: &Net, m: &Value, cancel: &Cancel, emit: impl Fn(Value)) -> Result<
         return Err("Choose a unicast destination".into());
     }
     let h = Echo(unsafe { IcmpCreateFile() });
-    if h.0 == INVALID_HANDLE_VALUE {
-        return Err("ICMP unavailable".into());
-    }
+
     let mut samples = vec![];
     for _ in 0..10 {
         if cancel.load(Ordering::Relaxed) {
             return Ok(());
+        }
+        if h.0 == INVALID_HANDLE_VALUE {
+            emit(json!({"warning":"ICMP unavailable"}));
+            break;
         }
         match h.ping(src, ip) {
             Ok(t) => samples.push(t),
@@ -324,13 +337,18 @@ fn validate_servers() {
     }
 }
 #[test]
-#[ignore = "live network test using up to 10 MB"]
+#[ignore = "live network test using about 2.5 MB per adapter"]
 fn live_test() {
     let nets = crate::monitor::networks(&Default::default(), 1.);
-    let n = nets
-        .values()
-        .find(|n| n.kind == 71)
-        .expect("Wi-Fi required");
+    assert!(!nets.is_empty());
+    thread::scope(|scope| {
+        for n in nets.values() {
+            scope.spawn(move || check_transfer(n));
+        }
+    })
+}
+#[cfg(test)]
+fn check_transfer(n: &Net) {
     let events = std::cell::RefCell::new(vec![]);
     run(n, &json!({"base":"cloudflare"}), &Cancel::default(), |v| {
         events.borrow_mut().push(v)
@@ -339,7 +357,7 @@ fn live_test() {
     let values = events.into_inner();
     for v in &values {
         if v.get("samples").is_none() {
-            eprintln!("{v}");
+            eprintln!("{}: {v}", n.name);
         }
     }
     let samples = values

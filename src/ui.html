@@ -227,7 +227,7 @@
       background: currentColor;
       margin-right: 6px;
     }
-    #toggle {
+    :is(#toggle, #combinePower) {
       width: 40px;
       height: 40px;
       flex: none;
@@ -240,12 +240,12 @@
         inset 0 1px 0 #ffffff25,
         0 2px 0 #08090b;
     }
-    #toggle svg {
+    :is(#toggle, #combinePower) svg {
       width: 21px;
       height: 21px;
       stroke-width: 2.3;
     }
-    #toggle.on {
+    :is(#toggle, #combinePower).on {
       color: #062f20;
       background: linear-gradient(#9affc8, #43df92 48%, #21ab6c);
       border-color: #8affc0;
@@ -253,10 +253,10 @@
         inset 0 2px 1px #ffffff70,
         0 2px 0 #126442;
     }
-    #toggle:hover {
+    :is(#toggle, #combinePower):hover {
       filter: brightness(1.12);
     }
-    #toggle:active {
+    :is(#toggle, #combinePower):active {
       transform: translateY(1px);
     }
     #routingText {
@@ -264,7 +264,7 @@
       color: #e8edf2;
       min-width: 88px;
     }
-    #toggle.on + #routingText {
+    :is(#toggle, #combinePower).on + #routingText {
       color: var(--mint);
     }
     #resetRules {
@@ -713,6 +713,60 @@
           opacity: 0.2;
           transform: scale(0.98);
         }
+      }
+    }
+    #combinePanel {
+      flex: 1;
+      overflow: auto;
+      padding: 16px 4px;
+    }
+    #combinePanel .flex {
+      gap: 12px;
+    }
+    #members button {
+      width: 100%;
+      height: 56px;
+      border-bottom: 1px solid #ffffff14;
+      border-radius: 0;
+      justify-content: start;
+    }
+    #members button:hover {
+      background: #ffffff08;
+    }
+    body:has(main.combining) footer :is(#toggle, #routingText) {
+      display: none;
+    }
+    #combinePanel .speed {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    #combinePanel .speed small {
+      display: inline;
+    }
+    #members .speed {
+      min-width: 112px;
+      text-align: right;
+    }
+    #combineSummary {
+      padding: 14px 0;
+      border-bottom: 1px solid #ffffff24;
+    }
+    #combineSummary b {
+      font-size: 18px;
+    }
+    main.combining .bar,
+    main.combining #nets {
+      display: none;
+    }
+    @media (max-width: 1100px) {
+      #tabs svg {
+        display: none;
+      }
+      #tabs button {
+        padding: 0 7px;
       }
     }
     #testPanel {
@@ -1256,6 +1310,16 @@
         ><input id="search" placeholder="Search apps"
       /></label>
     </nav>
+    <section id="combinePanel" hidden>
+      <div class="flex">
+        <button id="combinePower"></button><b id="combineLabel"></b>
+        <button class="push glass" id="allLinks">
+          All available<span class="switch"></span>
+        </button>
+      </div>
+      <div id="combineSummary" class="flex"></div>
+      <div id="members"></div>
+    </section>
     <div id="testPanel" hidden>
       <div id="testControls">
         <button
@@ -1936,7 +2000,7 @@
       row.querySelector(".testInfo").textContent = r.ip
         ? r.ip + " · " + ok.length + "/" + values.length + " replies"
         : (r.target ? r.speed : dest.full || dest.base)
-          ? "10 pings · about 10 MB"
+          ? "10 pings · about 2.5 MB"
           : "10 pings · latency and loss only";
       row.querySelector(".testError").textContent =
         r.error ||
@@ -2018,6 +2082,8 @@
       } else {
         const run = runs.get(msg.id);
         if (!run?.running || msg.seq !== run.seq) return;
+        if (msg.data.warning && run.warning)
+          msg.data.warning = run.warning + " · " + msg.data.warning;
         Object.assign(run, msg.data);
         if (msg.data.done) run.running = false;
       }
@@ -2068,6 +2134,103 @@
         $("release").hidden = !available && !retry;
       }
     }
+    function paintCombine() {
+      const ids = Object.keys(s.nets),
+        selected = c.selected ?? ids;
+      const active = ids.filter(
+        (id) => selected.includes(id) && (!c.health || s.health[id] !== false),
+      );
+      const count = active.length,
+        power = $("combinePower");
+      power.innerHTML = ico("power");
+      power.disabled = !c.combine && count < 2;
+      power.classList.toggle("on", c.combine && s.live);
+      power.title = c.combine ? "Stop combining" : "Start combining";
+      power.setAttribute("aria-label", power.title);
+      power.setAttribute("aria-pressed", !!c.combine);
+      $("combineLabel").textContent = c.combine
+        ? s.starting
+          ? "Starting..."
+          : !count
+            ? "Waiting for a network"
+            : count === 1
+              ? "One network remaining"
+              : "Combine on · Splitter paused"
+        : count < 2
+          ? "Select at least two available networks"
+          : "Combine off";
+      $("allLinks").classList.toggle("on", c.selected == null);
+      $("allLinks").setAttribute("aria-pressed", c.selected == null);
+      $("allLinks").onclick = () => {
+        c.selected = c.selected == null ? ids : null;
+        save();
+        paintCombine();
+      };
+      power.onclick = () =>
+        c.combine
+          ? send("toggle")
+          : confirmIt(
+              "Combine networks?",
+              "Splitter rules, including strict rules and limits, will be paused. New IPv4 TCP connections share the selected networks. Each connection uses one network. UDP uses the first available selection. Existing sessions may disconnect.",
+              "Combine",
+              () => send("combine"),
+            );
+      const speed = (list, i) =>
+        '<span class="speed ' +
+        (i ? "mint" : "ice") +
+        '">' +
+        ico(i ? "arrow-up" : "arrow-down") +
+        rate(
+          list.reduce((v, id) => v + s.nets[id].rate[i], 0),
+          true,
+        ) +
+        "</span>";
+      $("combineSummary").innerHTML =
+        '<span class="dim">' +
+        count +
+        ' available · Adapter totals</span><b class="push">' +
+        speed(active, 0) +
+        "</b><b>" +
+        speed(active, 1) +
+        "</b>";
+      const box = $("members");
+      if (box.dataset.ids !== JSON.stringify(ids)) {
+        box.dataset.ids = JSON.stringify(ids);
+        box.replaceChildren();
+        ids.forEach((id) => {
+          const b = document.createElement("button");
+          b.className = "flex";
+          b.onclick = () => {
+            const set = new Set(c.selected ?? Object.keys(s.nets));
+            if (!set.delete(id)) set.add(id);
+            c.selected = [...set];
+            save();
+            paintCombine();
+          };
+          box.append(b);
+        });
+      }
+      ids.forEach((id, i) => {
+        const n = s.nets[id],
+          b = box.children[i],
+          on = selected.includes(id);
+        b.disabled = c.combine && active.length === 1 && active[0] === id;
+        b.setAttribute("aria-pressed", on);
+        b.classList.toggle("on", on);
+        b.innerHTML =
+          ico(adapterIcon(n)) +
+          '<b class="cut">' +
+          esc(n.name) +
+          "</b><small>" +
+          esc(n.ip) +
+          '</small><small class="push">' +
+          status(id) +
+          "</small>" +
+          speed([id], 0) +
+          speed([id], 1) +
+          '<span class="switch"></span>';
+      });
+    }
     function render() {
       if (!s) return;
       if (mini) return renderMini();
@@ -2088,6 +2251,13 @@
           : s.enabled
             ? "Waiting..."
             : "Routing off";
+      if (c.combine)
+        $("routingText").textContent = s.live
+          ? "Combine on"
+          : s.starting
+            ? "Starting..."
+            : "Waiting...";
+      if (tab === 4) paintCombine();
       $("resetRules").disabled = !Object.values(c.profiles).some(
         (profile) => Object.keys(profile).length,
       );
@@ -2141,7 +2311,7 @@
         Object.keys(s.apps),
         c.favorites,
         Object.keys(rules()).filter((p) => p !== "*"),
-      ][tab === 3 ? 0 : tab];
+      ][tab >= 3 ? 0 : tab];
       let rows = paths.filter(
         (p) =>
           p.toLowerCase().includes($("search").value.toLowerCase()) &&
@@ -2243,7 +2413,9 @@
                   : "No matching apps") +
           "</div>";
       $("count").textContent =
-        rows.length + (rows.length === 1 ? " app" : " apps");
+        tab === 4
+          ? Object.keys(s.nets).length + " connected"
+          : rows.length + (rows.length === 1 ? " app" : " apps");
       updateHeader();
       const feedback = s.error || s.meterError || "";
       $("status").textContent = feedback;
@@ -2272,7 +2444,7 @@
         '<div class="flex"><b>Splitter</b><button id="miniToggle" class="push ' +
         (s.enabled ? "on" : "") +
         '" style="width:auto">' +
-        (s.enabled ? "Routing on" : "Routing off") +
+        (c.combine ? "Combine on" : s.enabled ? "Routing on" : "Routing off") +
         sw() +
         "</button></div>" +
         Object.values(s.nets)
@@ -2343,7 +2515,7 @@
               (i ? "" : "selected") +
               '">' +
               (id === "tabs"
-                ? ico(["app-window", "star", "route", "gauge"][i])
+                ? ico(["app-window", "star", "route", "gauge", "layers"][i])
                 : "") +
               n +
               "</button>",
@@ -2362,10 +2534,12 @@
       initTest();
       segments(
         "tabs",
-        ["Running", "Favorites", "Rules", "Network test"],
+        ["Running", "Favorites", "Rules", "Network test", "Combine"],
         (i) => {
           tab = i;
-          q("main").classList.toggle("testing", i === 3);
+          q("main").classList.toggle("testing", i >= 3);
+          q("main").classList.toggle("combining", i === 4);
+          $("combinePanel").hidden = i !== 4;
           $("testPanel").hidden = i !== 3;
           $("list").scrollTop = 0;
           $("search").value = "";
