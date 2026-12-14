@@ -16,6 +16,8 @@ use std::{net::TcpListener, path::PathBuf, time::Duration};
 pub struct Plan {
     pub links: BTreeMap<String, String>,
     pub rules: Rules,
+    pub limits: crate::limit::Limits,
+    relays: Vec<crate::limit::Relay>,
     dir: PathBuf,
     pub cfg: Value,
     api: u16,
@@ -27,6 +29,13 @@ pub fn links(nets: &Nets) -> BTreeMap<String, String> {
 }
 impl Plan {
     pub fn new(nets: &Nets, rules: &Rules) -> io::Result<Self> {
+        Self::with_limits(nets, rules, Default::default())
+    }
+    pub fn with_limits(
+        nets: &Nets,
+        rules: &Rules,
+        limits: crate::limit::Limits,
+    ) -> io::Result<Self> {
         let addr = TcpListener::bind("127.0.0.1:0")?.local_addr()?;
         let mut key = [0u8; 32];
         getrandom::getrandom(&mut key).map_err(|_| io::Error::other("No random source"))?;
@@ -34,8 +43,20 @@ impl Plan {
         let dir = std::env::temp_dir().join(format!("Splitter-{}", &secret[..12]));
         std::fs::create_dir(&dir)?;
         let mut out = vec![json!({"type":"direct","tag":"windows"})];
-        let mut sets = vec![];
-        let mut routes = vec![];
+        let mut sets = vec![
+            json!({"type":"local","tag":"blocked","format":"source","path":dir.join("blocked.json")}),
+        ];
+        let mut routes = vec![json!({"rule_set":"blocked","action":"reject"})];
+        let mut relays = vec![];
+        for (i, (path, (index, down, up, _))) in limits.iter().enumerate() {
+            let tag = format!("rate{i}");
+            let relay = crate::limit::Relay::start(*index, *down, *up, secret.clone())?;
+            out.push(json!({"type":"socks","tag":tag,"server":"127.0.0.1","server_port":relay.port,"version":"5","username":"split","password":secret}));
+            routes.push(
+                json!({"network":"tcp","process_path":[path],"action":"route","outbound":tag}),
+            );
+            relays.push(relay);
+        }
         for (i, n) in nets.values().enumerate() {
             let tag = format!("nic{i}");
             out.push(json!({"type":"direct","tag":tag,"bind_interface":n.name}));
@@ -49,6 +70,8 @@ impl Plan {
  "outbounds":out,"route":{"auto_detect_interface":true,"rule_set":sets,"rules":routes,"final":"other"}});
         let mut p = Self {
             links: links(nets),
+            limits,
+            relays,
             rules: Rules::new(),
             dir,
             cfg,
@@ -64,6 +87,9 @@ impl Plan {
         Ok(p)
     }
     pub fn tag(&self, path: &str, rules: &Rules) -> String {
+        if rules.get(path).is_some_and(|r| r.0 == "reject") {
+            return "reject".into();
+        }
         rules
             .get(path)
             .and_then(|(id, _)| self.links.keys().position(|k| k == id))
@@ -71,10 +97,16 @@ impl Plan {
             .unwrap_or_else(|| "windows".into())
     }
     fn write_sets(&self, rules: &Rules) -> io::Result<()> {
-        for (i, id) in self.links.keys().enumerate() {
+        for (i, id) in self
+            .links
+            .keys()
+            .map(String::as_str)
+            .chain(["reject"])
+            .enumerate()
+        {
             let paths: Vec<_> = rules
                 .iter()
-                .filter(|(p, r)| p.as_str() != "*" && r.0 == *id)
+                .filter(|(p, r)| p.as_str() != "*" && r.0 == id)
                 .map(|(p, _)| p)
                 .collect();
             let items = if paths.is_empty() {
@@ -83,7 +115,11 @@ impl Plan {
                 vec![json!({"process_path":paths})]
             };
             let data = serde_json::to_vec(&json!({"version":3,"rules":items}))?;
-            let path = self.dir.join(format!("nic{i}.json"));
+            let path = self.dir.join(if id == "reject" {
+                "blocked.json".into()
+            } else {
+                format!("nic{i}.json")
+            });
             if std::fs::read(&path).ok().as_ref() != Some(&data) {
                 std::fs::write(path, data)?;
             }
@@ -154,6 +190,8 @@ pub fn flow_path(c: &Value) -> Option<&str> {
 }
 impl Drop for Plan {
     fn drop(&mut self) {
+        self.relays.clear();
+        let _ = std::fs::remove_file(self.dir.join("blocked.json"));
         for i in 0..self.links.len() {
             let _ = std::fs::remove_file(self.dir.join(format!("nic{i}.json")));
         }

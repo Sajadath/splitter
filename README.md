@@ -3,15 +3,23 @@
 Send game traffic over one connection and downloads over another. Splitter shows live network usage and lets you assign running apps to Wi-Fi, Ethernet or USB tethering.
 
 ## Install
-Download **Splitter-Setup.exe** from GitHub Releases. Close older versions first. If you installed the legacy MSI, remove it in Windows Settings first. The setup wizard includes the WebView2 offline installer and creates a Start menu shortcut. The unsigned installer may trigger Windows SmartScreen.
+[Download Windows setup](https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Setup.exe) or [get the portable ZIP](https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Portable.zip). Close older versions first. If you installed the legacy MSI, remove it in Windows Settings first. The setup wizard includes the WebView2 offline installer and creates a Start menu shortcut. The unsigned installer may trigger Windows SmartScreen.
 
 For portable use, extract Splitter-Portable.zip and run Splitter.exe with the neighboring files intact. This edition needs Microsoft Edge WebView2 preinstalled.
 
 ## Using Splitter
-Use Run as administrator for network event tracing and routing. Disconnect other tunnels first.
+Splitter requests Windows administrator approval at launch for network event tracing and routing. Disconnect other tunnels first.
 Choose a running app and its adapter. Turn routing on. App rules update live. Splitter closes affected flows to allow reconnection; apps that cannot retry may lose their session. IPv6 remains on Windows.
 Minimize to keep routing active in the notification area. Click the tray icon to restore, or right-click to quit. Closing stops routing but retains assignments. Reset stops routing and clears
-assignments in %LOCALAPPDATA%\Splitter\rules.json.
+assignments in %LOCALAPPDATA%\Splitter\settings.json.
+
+## Updating
+
+On launch, Splitter checks the public GitHub Releases API in the background unless disabled in Settings. When a newer stable release is available, use Update in the header. After the SHA-256 check passes, Restart & Apply stops routing, installs the update and reopens Splitter. This may interrupt active connections. The next launch removes completed update installers and abandoned partial downloads. If GitHub is unavailable, retry from Settings.
+
+## Network tests
+
+Run tests individually or simultaneously. A full speed test transfers approximately 10 MB per adapter. ICMP replies can be filtered. Speed tests contact Cloudflare or a selected LibreSpeed server. Health checks use TCP probes to 1.1.1.1 and 8.8.8.8 and can be disabled.
 
 The list shows connected adapters with a gateway, not a guarantee of internet reachability.
 USB tethering may appear as Ethernet. Rules follow the adapter, not a Wi-Fi SSID.

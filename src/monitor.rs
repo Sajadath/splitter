@@ -1,6 +1,13 @@
 use base64::Engine;
 use ferrisetw::{
-    parser::Parser, provider::Provider, schema_locator::SchemaLocator, trace::*, EventRecord,
+    parser::Parser,
+    provider::{
+        kernel_providers::{KernelProvider, TCP_IP_PROVIDER},
+        Provider,
+    },
+    schema_locator::SchemaLocator,
+    trace::*,
+    EventRecord,
 };
 use serde::Serialize;
 use std::{
@@ -20,29 +27,36 @@ use windows_sys::Win32::{
 
 type Rates = Map<u32, [u64; 2]>;
 pub type Counters = Arc<Mutex<Rates>>;
-pub fn track(bytes: Counters) -> Option<UserTrace> {
-    let provider = Provider::by_guid("7dd42a49-5329-4832-8dfd-43d979153a88")
-        .add_callback(move |r: &EventRecord, s: &SchemaLocator| {
-            let dir = match r.event_id() {
-                11 | 27 | 43 | 59 => 0,
-                10 | 26 | 42 | 58 => 1,
-                _ => return,
-            };
-            if let Ok(schema) = s.event_schema(r) {
-                let p = Parser::create(r, &schema);
-                let pid: Result<u32, _> = p.try_parse("PID");
-                let n: Result<u32, _> = p.try_parse("size");
-                if let (Ok(pid), Ok(n)) = (pid, n) {
-                    bytes.lock().unwrap().entry(pid).or_default()[dir] += n as u64;
-                }
+pub fn track(bytes: Counters) -> Result<KernelTrace, String> {
+    let udp = KernelProvider::new(
+        "bf3a50c5-a9c9-4988-a005-2df0b7c80f80".into(),
+        TCP_IP_PROVIDER.flags,
+    );
+    let callback = move |r: &EventRecord, s: &SchemaLocator| {
+        let dir = match r.opcode() {
+            11 | 27 => 0,
+            10 | 26 => 1,
+            _ => return,
+        };
+        if let Ok(schema) = s.event_schema(r) {
+            let p = Parser::create(r, &schema);
+            let pid: Result<u32, _> = p.try_parse("PID");
+            let n: Result<u32, _> = p.try_parse("size");
+            if let (Ok(pid), Ok(n)) = (pid, n) {
+                bytes.lock().unwrap().entry(pid).or_default()[dir] += n as u64;
             }
-        })
-        .build();
-    UserTrace::new()
-        .named("Splitter-Network".to_owned())
-        .enable(provider)
+        }
+    };
+    KernelTrace::new()
+        .named(format!("Splitter-Network-{}", std::process::id()))
+        .enable(
+            Provider::kernel(&TCP_IP_PROVIDER)
+                .add_callback(callback.clone())
+                .build(),
+        )
+        .enable(Provider::kernel(&udp).add_callback(callback).build())
         .start_and_process()
-        .ok()
+        .map_err(|err| format!("Windows network trace failed: {err:?}"))
 }
 fn wide(v: &[u16]) -> String {
     String::from_utf16_lossy(v.split(|c| *c == 0).next().unwrap())
@@ -153,6 +167,7 @@ pub struct Net {
     pub name: String,
     pub ip: String,
     pub kind: u32,
+    pub index: u32,
     pub rate: [u64; 2],
     #[serde(skip)]
     total: [u64; 2],
@@ -236,6 +251,7 @@ pub fn networks(prev: &Nets, dt: f64) -> Nets {
                     name,
                     ip,
                     kind: v.IfType,
+                    index: row.InterfaceIndex,
                     rate,
                     total,
                 },

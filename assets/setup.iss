@@ -31,6 +31,8 @@ SolidCompression=no
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
+Uninstallable=not IsPortable
+CreateUninstallRegKey=not IsPortable
 
 [Files]
 Source: "..\target\WebView2.exe"; Flags: dontcopy nocompression
@@ -45,6 +47,7 @@ Source: "..\release\Splitter\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Splitter"; Filename: "{app}\Splitter.exe"; WorkingDir: "{app}"
 
 [Run]
+Filename: "{app}\Splitter.exe"; Parameters: "--handoff"; Flags: nowait; Check: IsUpdate
 Filename: "{app}\Splitter.exe"; Description: "Open Splitter"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Messages]
@@ -52,11 +55,21 @@ WizardReady=Install Splitter
 ReadyLabel1=Choose which connection each Windows app uses.
 ReadyLabel2a=Select Install to set up Splitter on this computer.
 FinishedHeadingLabel=Splitter is ready
-FinishedLabel=Find Splitter in the Start menu. Use Run as administrator in Splitter to enable routing.
+FinishedLabel=Find Splitter in the Start menu. Windows requests administrator access at launch.
 
 [Code]
 const
   Client = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
+function IsPortable: Boolean;
+begin
+  Result := ExpandConstant('{param:PORTABLE|0}') = '1';
+end;
+
+function IsUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:SPLITTERUPDATE|0}') = '1');
+end;
 
 function HasRuntime: Boolean;
 var V: String;

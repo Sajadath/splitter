@@ -14,6 +14,36 @@ const TRAY: u32 = WM_APP + 203;
 const OPEN: u32 = TRAY + 1;
 static CREATED: AtomicU32 = AtomicU32::new(0);
 static PRESENT: AtomicBool = AtomicBool::new(false);
+pub static HIDDEN: AtomicBool = AtomicBool::new(false);
+pub static SHOW: std::sync::OnceLock<tao::event_loop::EventLoopProxy<String>> =
+    std::sync::OnceLock::new();
+pub fn minimize(hwnd: HWND) {
+    unsafe {
+        if can_hide() && notify(hwnd, NIM_MODIFY) {
+            HIDDEN.store(true, Relaxed);
+            ShowWindow(hwnd, SW_HIDE);
+        } else {
+            ShowWindow(hwnd, SW_MINIMIZE);
+        }
+    }
+}
+pub fn can_hide() -> bool {
+    PRESENT.load(Relaxed)
+}
+pub fn balloon(hwnd: HWND, s: &str) {
+    unsafe {
+        let mut n: NOTIFYICONDATAW = zeroed();
+        n.cbSize = size_of::<NOTIFYICONDATAW>() as _;
+        n.hWnd = hwnd;
+        n.uID = 1;
+        n.uFlags = NIF_INFO;
+        for (a, b) in n.szInfo.iter_mut().take(255).zip(s.encode_utf16()) {
+            *a = b
+        }
+        n.szInfoTitle[..9].copy_from_slice(&wide("Splitter"));
+        Shell_NotifyIconW(NIM_MODIFY, &n);
+    }
+}
 static LIVE: AtomicBool = AtomicBool::new(false);
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -84,7 +114,8 @@ unsafe fn icon(px: i32) -> HICON {
         LR_SHARED,
     )
 }
-unsafe fn restore(hwnd: HWND) {
+pub unsafe fn restore(hwnd: HWND) {
+    HIDDEN.store(false, Relaxed);
     ShowWindow(
         hwnd,
         if IsIconic(hwnd) != 0 {
@@ -157,6 +188,7 @@ unsafe extern "system" fn proc(
         }
         WM_SIZE if w == SIZE_MINIMIZED as usize && PRESENT.load(Relaxed) => {
             if notify(hwnd, NIM_MODIFY) {
+                HIDDEN.store(true, Relaxed);
                 ShowWindow(hwnd, SW_HIDE);
             }
         }
@@ -164,30 +196,8 @@ unsafe extern "system" fn proc(
             match l as u32 {
                 WM_LBUTTONUP => restore(hwnd),
                 WM_RBUTTONUP | WM_CONTEXTMENU => {
-                    let menu = CreatePopupMenu();
-                    let mut point = zeroed();
-                    GetCursorPos(&mut point);
-                    AppendMenuW(menu, MF_STRING, 1, wide("Open Splitter").as_ptr());
-                    AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
-                    AppendMenuW(menu, MF_STRING, 2, wide("Quit Splitter").as_ptr());
-                    SetForegroundWindow(hwnd);
-                    let item = TrackPopupMenu(
-                        menu,
-                        TPM_RETURNCMD | TPM_RIGHTBUTTON,
-                        point.x,
-                        point.y,
-                        0,
-                        hwnd,
-                        std::ptr::null(),
-                    );
-                    DestroyMenu(menu);
-                    PostMessageW(hwnd, WM_NULL, 0, 0);
-                    match item {
-                        1 => restore(hwnd),
-                        2 => {
-                            PostMessageW(hwnd, WM_CLOSE, 0, 0);
-                        }
-                        _ => {}
+                    if let Some(tx) = SHOW.get() {
+                        let _ = tx.send_event("tray".into());
                     }
                 }
                 _ => {}

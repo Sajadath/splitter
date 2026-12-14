@@ -4,6 +4,7 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public class ShellTest{
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,IntPtr n);
  [DllImport("user32.dll")]public static extern bool ShowWindowAsync(IntPtr h,int n);
  [DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,int msg,int w,int l);
@@ -29,7 +30,11 @@ try {
  if(!$second.WaitForExit(4000)){throw "Duplicate instance"}
  Start-Sleep -Milliseconds 350
  if(![ShellTest]::IsWindowVisible($h)){throw "Second launch did not restore"}
- "Minimize, tray callback, second launch passed"
+ [ShellTest]::PostMessage($h,32971,1,517)|Out-Null
+ Start-Sleep -Milliseconds 800
+ $popup=[ShellTest]::FindWindow('Splitter.Routing.Quick',[IntPtr]::Zero)
+ if(!$popup -or ![ShellTest]::IsWindowVisible($popup)){throw "Missing tray menu $popup"}
+ "Minimize, tray callback, second launch, popup passed"
 } finally {
  if($h){[ShellTest]::PostMessage($h,16,0,0)|Out-Null}
  if(!$p.WaitForExit(5000)){throw "Shutdown timeout"}

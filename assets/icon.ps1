@@ -13,13 +13,13 @@ foreach($n in $sizes){
     $g.SmoothingMode="AntiAlias"
     $g.PixelOffsetMode="HighQuality"
     $g.ScaleTransform($n/256,$n/256)
-    $tile=[Drawing.Drawing2D.GraphicsPath]::new()
-    $tile.AddArc(4,4,114,114,180,90)
-    $tile.AddArc(138,4,114,114,270,90)
-    $tile.AddArc(138,138,114,114,0,90)
-    $tile.AddArc(4,138,114,114,90,90)
-    $tile.CloseFigure()
-    $g.FillPath([Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml("#1675ef")),$tile)
+    $g.TranslateTransform(128,128)
+    $g.ScaleTransform(.79,.79)
+    $g.TranslateTransform(-128,-128)
+    $ring=[Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml("#66CEFF"),21)
+    $ring.StartCap="Round"
+    $ring.EndCap="Round"
+    $g.DrawArc($ring,-18,-18,292,292,111,318)
     function Branch($color,$x,$y,$dx) {
         $pen=[Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml($color),23)
         $pen.StartCap="Round"
@@ -30,10 +30,10 @@ foreach($n in $sizes){
     }
     $mint=Branch "#78ffe1" 201 65 -48
     $g.DrawLine($mint,200,66,155,111)
-    $white=Branch "#ffffff" 55 65 48
+    $white=Branch "#66CEFF" 55 65 48
     $g.DrawLine($white,56,66,115,125)
     $g.DrawBezier($white,115,125,127,137,128,143,128,163)
-    $g.DrawLine($white,128,163,128,198)
+    $g.DrawLine($white,128,163,128,272)
     $g.Dispose()
     $stream=[IO.MemoryStream]::new()
     $bmp.Save($stream,[Drawing.Imaging.ImageFormat]::Png)
