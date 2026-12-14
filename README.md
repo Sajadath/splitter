@@ -27,7 +27,7 @@
 | --- | --- |
 | Keep a large download off your gaming connection | **Running**: assign each app to a different adapter. |
 | Use multiple connections for a segmented download | **Combine**: select two or more adapters and turn on the power button. |
-| Find the best connection for a call or game | **Network test**: compare ping, jitter and packet loss on the same server. |
+| Find the best connection for a call or game | **Test Network**: compare ping, jitter and packet loss on the same server. |
 
 ## Install
 
@@ -68,7 +68,7 @@ Splitter tracks adapters as they connect and disconnect. Changing the active set
 
 ## Compare networks
 
-In **Network test**, choose a destination and select **Run** on one adapter or **Run all** to test them together. Use Cloudflare or a LibreSpeed server for throughput, or enter a custom host for latency and packet loss. A full speed test transfers about **2.5 MB per adapter**.
+In **Test Network**, choose a destination and select **Run** on one adapter or **Run all** to test them together. Use Cloudflare or a LibreSpeed server for throughput, or enter a custom host for latency and packet loss. A full speed test transfers about **2.5 MB per adapter**.
 
 A server may filter ping requests even when downloads work. For a fair comparison, use the same destination and pause unrelated transfers. Optional internet health checks make TCP connections to `1.1.1.1` and `8.8.8.8` on port 443.
 

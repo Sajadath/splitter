@@ -1,16 +1,15 @@
 use crate::monitor::Net;
 use serde_json::{json, Value};
 use std::{
-    io::{self, Write},
+    io,
     net::{Ipv4Addr, ToSocketAddrs},
-    os::windows::process::CommandExt,
-    process::{Command, Stdio},
+    ptr::{null, null_mut},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use windows_sys::Win32::{Foundation::*, NetworkManagement::IpHelper::*};
 
@@ -62,26 +61,11 @@ fn concurrent_tests_are_independent() {
     drop(runs);
     assert!(next.load(Ordering::Relaxed) && usb.load(Ordering::Relaxed));
 }
-fn curl() -> Command {
-    let mut c = Command::new(
-        std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/curl.exe"),
-    );
-    c.creation_flags(0x02000000).args([
-        "-q",
-        "-fsS",
-        "-4",
-        "--globoff",
-        "--noproxy",
-        "*",
-        "--connect-timeout",
-        "6",
-        "--max-time",
-        "20",
-        "--proto",
-        "=https",
-    ]);
-    c
-}
+use crate::control::{check, checked, wide};
+use windows_sys::Win32::Networking::{
+    WinHttp::*,
+    WinSock::{AF_INET, SOCKADDR_IN},
+};
 fn host_ok(h: &str) -> bool {
     !h.is_empty()
         && h.len() <= 253
@@ -106,17 +90,18 @@ fn libre_base(s: &str) -> Option<(&str, &str)> {
     .then_some((host, path))
 }
 pub fn directory() -> Value {
-    let list = curl()
-        .args([
-            "--max-filesize",
-            "524288",
-            "https://librespeed.org/backend-servers/servers.php",
-        ])
-        .output()
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| serde_json::from_slice::<Vec<Value>>(&o.stdout).ok())
-        .unwrap_or_default();
+    let mut data = Vec::new();
+    let list = request(
+        None,
+        "librespeed.org",
+        "/backend-servers/servers.php",
+        false,
+        &Cancel::default(),
+        &mut data,
+    )
+    .ok()
+    .and_then(|_| serde_json::from_slice::<Vec<Value>>(&data).ok())
+    .unwrap_or_default();
     let mut out = vec![];
     for row in list.iter().take(500) {
         let Some(url) = row["server"].as_str() else {
@@ -171,80 +156,150 @@ impl Echo {
         }
     }
 }
-fn transfer(ip: &str, url: &str, upload: bool, cancel: &Cancel) -> Result<f64, String> {
-    let mut c = curl();
-    c.args([
-        "--interface",
-        ip,
-        "--output",
-        "NUL",
-        "--max-filesize",
-        "10000000",
-        "--write-out",
-        r#"{"local_ip":"%{local_ip}","http_code":"%{http_code}","size_download":%{size_download},"size_upload":%{size_upload},"speed_download":%{speed_download},"speed_upload":%{speed_upload}}"#,
-        "--header",
-        "Cache-Control: no-cache",
-    ]);
-    if upload {
-        c.args([
-            "--data-binary",
-            "@-",
-            "--header",
-            "Content-Type: application/octet-stream",
-        ])
-        .stdin(Stdio::piped());
-    }
-    let mut child = c
-        .arg(url)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    if let Some(mut writer) = child.stdin.take() {
-        thread::spawn(move || {
-            let _ = writer.write_all(&vec![0u8; 512_000]);
-        });
-    }
-    while child.try_wait().map_err(|e| e.to_string())?.is_none() {
+fn request(
+    net: Option<&Net>,
+    host: &str,
+    path: &str,
+    upload: bool,
+    cancel: &Cancel,
+    data: &mut Vec<u8>,
+) -> io::Result<f64> {
+    let start = Instant::now();
+    let running = || -> io::Result<()> {
         if cancel.load(Ordering::Relaxed) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("Canceled".into());
+            return Err(io::Error::other("Canceled"));
         }
-        thread::sleep(Duration::from_millis(80));
-    }
-    let result = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !result.status.success() && result.status.code() != Some(28) {
-        return Err(String::from_utf8_lossy(&result.stderr)
-            .trim()
-            .chars()
-            .take(160)
-            .collect());
-    }
-    let v: Value = serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())?;
-    let key = if upload { "upload" } else { "download" };
-    if v["local_ip"] != ip
-        || !(200..300).contains(
-            &v["http_code"]
-                .as_str()
-                .unwrap_or("")
-                .parse::<u16>()
-                .unwrap_or_default(),
-        )
-        || v[format!("size_{key}")].as_f64().unwrap_or_default() < 64_000.
-    {
-        return Err(if result.status.code() == Some(28) {
-            "Transfer timed out. Try another server."
-        } else {
-            "Could not verify the server response or adapter"
+        if start.elapsed() >= Duration::from_secs(20) {
+            return Err(io::ErrorKind::TimedOut.into());
         }
-        .into());
+        Ok(())
+    };
+    running()?;
+    unsafe {
+        let session = checked(WinHttpOpen(
+            wide("Splitter").as_ptr(),
+            WINHTTP_ACCESS_TYPE_NO_PROXY,
+            null(),
+            null(),
+            0,
+        ))?;
+        check(WinHttpSetTimeouts(session.0, 6000, 6000, 6000, 6000))?;
+        if let Some(n) = net {
+            check(WinHttpSetOption(
+                session.0,
+                WINHTTP_OPTION_NETWORK_INTERFACE_AFFINITY,
+                &n.index as *const _ as _,
+                4,
+            ))?;
+        }
+        let conn = checked(WinHttpConnect(session.0, wide(host).as_ptr(), 443, 0))?;
+        let req = checked(WinHttpOpenRequest(
+            conn.0,
+            wide(if upload { "POST" } else { "GET" }).as_ptr(),
+            wide(path).as_ptr(),
+            null(),
+            null(),
+            null(),
+            WINHTTP_FLAG_SECURE,
+        ))?;
+        let disable = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES;
+        check(WinHttpSetOption(
+            req.0,
+            WINHTTP_OPTION_DISABLE_FEATURE,
+            &disable as *const _ as _,
+            4,
+        ))?;
+        let headers = wide("Cache-Control: no-cache\r\nContent-Type: application/octet-stream\r\n");
+        let size = if upload { 512000 } else { 0 };
+        check(WinHttpSendRequest(
+            req.0,
+            headers.as_ptr(),
+            u32::MAX,
+            null(),
+            0,
+            size,
+            0,
+        ))?;
+        let mut buf = [0u8; 32768];
+        let mut sent = 0;
+        while sent < size {
+            running()?;
+            let mut n = 0;
+            check(WinHttpWriteData(
+                req.0,
+                buf.as_ptr().cast(),
+                (size - sent).min(buf.len() as u32),
+                &mut n,
+            ))?;
+            if n == 0 {
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+            sent += n;
+        }
+        check(WinHttpReceiveResponse(req.0, null_mut()))?;
+        let mut status = 0u32;
+        check(WinHttpQueryHeaders(
+            req.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            null(),
+            &mut status as *mut _ as _,
+            &mut 4,
+            null_mut(),
+        ))?;
+        if !(200..300).contains(&status) {
+            return Err(io::Error::other(format!("Server returned HTTP {status}")));
+        }
+        if let Some(net) = net {
+            let mut info: WINHTTP_CONNECTION_INFO = std::mem::zeroed();
+            info.cbSize = std::mem::size_of_val(&info) as u32;
+            let mut len = info.cbSize;
+            check(WinHttpQueryOption(
+                req.0,
+                WINHTTP_OPTION_CONNECTION_INFO,
+                &mut info as *mut _ as _,
+                &mut len,
+            ))?;
+            let addr = &*std::ptr::addr_of!(info.LocalAddress).cast::<SOCKADDR_IN>();
+            if addr.sin_family != AF_INET
+                || Ipv4Addr::from(addr.sin_addr.S_un.S_addr.to_ne_bytes()).to_string() != net.ip
+            {
+                return Err(io::Error::other("Windows used a different adapter"));
+            }
+        }
+        let mut received = 0;
+        let limit = if net.is_none() { 524288 } else { 10000000 };
+        while !upload {
+            if net.is_some() && received >= 64000 && start.elapsed() >= Duration::from_secs(20) {
+                break;
+            }
+            running()?;
+            let mut n = 0;
+            check(WinHttpReadData(
+                req.0,
+                buf.as_mut_ptr().cast(),
+                buf.len() as u32,
+                &mut n,
+            ))?;
+            if n == 0 {
+                break;
+            }
+            received += n;
+            if received > limit {
+                return Err(io::Error::other("Response too large"));
+            }
+            if net.is_none() {
+                data.extend_from_slice(&buf[..n as usize]);
+            }
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return Err(io::Error::other("Canceled"));
+        }
+        let bytes = sent + received;
+        if net.is_some() && bytes < 64000 {
+            return Err(io::Error::other("Incomplete transfer"));
+        }
+        Ok(bytes as f64 * 8. / start.elapsed().as_secs_f64() / 1e6)
     }
-    Ok(v[format!("speed_{key}")]
-        .as_f64()
-        .ok_or("Missing transfer rate")?
-        * 8.
-        / 1e6)
 }
 pub fn run(n: &Net, m: &Value, cancel: &Cancel, emit: impl Fn(Value)) -> Result<(), String> {
     let src =
@@ -254,16 +309,13 @@ pub fn run(n: &Net, m: &Value, cancel: &Cancel, emit: impl Fn(Value)) -> Result<
     let (host, urls) = if base == "cloudflare" {
         (
             "speed.cloudflare.com",
-            Some([
-                "https://speed.cloudflare.com/__down?bytes=8000000".to_string(),
-                "https://speed.cloudflare.com/__up".to_string(),
-            ]),
+            Some(["/__down?bytes=2000000".to_string(), "/__up".to_string()]),
         )
     } else if base.is_empty() {
         (m["host"].as_str().unwrap_or(""), None)
     } else {
         let (host, path) = libre_base(base).ok_or("Use an HTTPS LibreSpeed backend URL")?;
-        let root = format!("https://{host}/{}", path.trim_end_matches('/'));
+        let root = format!("/{}", path.trim_end_matches('/'));
         let root = root.trim_end_matches('/');
         (
             host,
@@ -315,13 +367,35 @@ pub fn run(n: &Net, m: &Value, cancel: &Cancel, emit: impl Fn(Value)) -> Result<
             }
             let label = if i == 0 { "Download" } else { "Upload" };
             emit(json!({"stage":label}));
-            match transfer(&n.ip, url, i == 1, cancel) {
+            match request(Some(n), host, url, i == 1, cancel, &mut Vec::new()) {
                 Ok(speed) => emit(json!({(label):speed})),
                 Err(e) => emit(json!({"warning":format!("{label}: {e}")})),
             }
         }
     }
     Ok(())
+}
+#[test]
+fn canceled_before_connect() {
+    let cancel = Arc::new(AtomicBool::new(true));
+    let err = request(
+        None,
+        "example.invalid",
+        "/",
+        false,
+        &cancel,
+        &mut Vec::new(),
+    )
+    .unwrap_err();
+    assert_eq!(err.to_string(), "Canceled");
+}
+#[test]
+#[ignore = "requires LibreSpeed directory access"]
+fn live_directory() {
+    let list = directory();
+    let servers = list["servers"].as_array().unwrap();
+    eprintln!("{} servers", servers.len());
+    assert!(!servers.is_empty());
 }
 #[test]
 fn validate_servers() {

@@ -4,7 +4,7 @@ use std::{
     ptr::{null, null_mut},
 };
 use windows_sys::Win32::Networking::WinHttp::*;
-struct Handle(*mut c_void);
+pub(crate) struct Handle(pub(crate) *mut c_void);
 impl Drop for Handle {
     fn drop(&mut self) {
         unsafe {
@@ -12,21 +12,21 @@ impl Drop for Handle {
         }
     }
 }
-fn checked(p: *mut c_void) -> io::Result<Handle> {
+pub(crate) fn checked(p: *mut c_void) -> io::Result<Handle> {
     if p.is_null() {
         Err(io::Error::last_os_error())
     } else {
         Ok(Handle(p))
     }
 }
-fn check(n: i32) -> io::Result<()> {
+pub(crate) fn check(n: i32) -> io::Result<()> {
     if n == 0 {
         Err(io::Error::last_os_error())
     } else {
         Ok(())
     }
 }
-fn wide(s: &str) -> Vec<u16> {
+pub(crate) fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 pub fn request(port: u16, auth: &str, method: &str, path: &str, body: &str) -> io::Result<Vec<u8>> {
