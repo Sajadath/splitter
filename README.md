@@ -1,41 +1,100 @@
-# Splitter for Windows x64
+<p align="center">
+  <img src="assets/Splitter.png" width="80" height="80" alt="">
+</p>
 
-Send game traffic over one connection and downloads over another. Splitter shows live network usage and lets you assign running apps to Wi-Fi, Ethernet or USB tethering.
+<h1 align="center">Splitter</h1>
+
+<p align="center">
+  Choose which internet connection each Windows app uses.<br>
+  Keep your game on Ethernet while your downloads run over Wi-Fi.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Setup.exe"><strong>Download for Windows x64</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Portable.zip">Portable ZIP</a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/Sajadath/splitter/releases/latest">Release notes</a>
+</p>
+
+![Splitter showing a game on Ethernet and a download manager on Wi-Fi, with live traffic charts for both adapters](assets/dashboard.png)
+
+*Dashboard preview with sample apps and traffic.*
+
+## Choose how to use your connections
+
+| Your goal | Where to start |
+| --- | --- |
+| Keep a large download off your gaming connection | **Running**: assign each app to a different adapter. |
+| Use multiple connections for a segmented download | **Combine**: select two or more adapters and turn on the power button. |
+| Find the best connection for a call or game | **Network test**: compare ping, jitter and packet loss on the same server. |
 
 ## Install
-[Download Windows setup](https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Setup.exe) or [get the portable ZIP](https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Portable.zip). Close older versions first. If you installed the legacy MSI, remove it in Windows Settings first. The setup wizard includes the WebView2 offline installer and creates a Start menu shortcut. The unsigned installer may trigger Windows SmartScreen.
 
-For portable use, extract Splitter-Portable.zip and run Splitter.exe with the neighboring files intact. This edition needs Microsoft Edge WebView2 preinstalled.
+Splitter runs on **Windows 10 version 1809 or later and Windows 11 (x64)**. It requests administrator access at launch to monitor network traffic and manage routing.
 
-## Using Splitter
-Splitter requests Windows administrator approval at launch for network event tracing and routing. Disconnect other tunnels first.
-Choose a running app and its adapter. Turn routing on. App rules update live. Splitter closes affected flows to allow reconnection; apps that cannot retry may lose their session. IPv6 remains on Windows.
-Minimize to keep routing active in the notification area. Click the tray icon to restore, or right-click to quit. Closing stops routing but retains assignments. Reset stops routing and clears
-assignments in %LOCALAPPDATA%\Splitter\settings.json.
+- **[Offline installer](https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Setup.exe)**: includes the Microsoft Edge WebView2 Runtime and creates a Start menu shortcut.
+- **[Portable ZIP](https://github.com/Sajadath/splitter/releases/latest/download/Splitter-Portable.zip)**: requires WebView2. Extract the entire archive and run `Splitter.exe` alongside the other files.
 
-## Updating
+Quit any running copy before installing. If you used the legacy MSI, uninstall it first in Windows Settings. Builds are unsigned, so Windows SmartScreen may display a warning. Each [release](https://github.com/Sajadath/splitter/releases/latest) includes a `SHA256SUMS.txt` file.
 
-On launch, Splitter checks the public GitHub Releases API in the background unless disabled in Settings. When a newer stable release is available, use Update in the header or Settings. Both show download progress inside Splitter. After the SHA-256 check passes, Restart & Apply stops routing, installs the update and reopens Splitter. This may interrupt active connections. The next launch removes completed update installers and abandoned partial downloads. If GitHub is unavailable, retry from Settings.
+## Route apps separately
 
-## Network tests
+1. Connect Ethernet and Wi-Fi, then open Splitter. Disconnect other VPN tunnels before enabling routing.
+2. In **Running**, select your game, set **Network** to **Ethernet**, and choose **Save rule**.
+3. Select your download manager and assign it to **Wi-Fi**. Leave **Other apps** set to **Windows** to keep their default routing.
+4. Click the power button in the footer. Start a download and check the **Active** label and adapter charts.
 
-**Combine** pauses all app rules and limits. Choose all available networks or a subset. New captured IPv4 TCP connections rotate between selected adapters, retrying another on connect failure. UDP uses the first available selection. Multiple simultaneous downloads or segmented transfers can use more than one link; single connections cannot exceed one link's capacity. Changes to the active pool can interrupt sessions. With no usable selection the tunnel stops and Windows routing resumes until a link returns.
+Rules take effect without restarting the app. A route change can interrupt existing sessions while apps reconnect. Rules follow the adapter, not the Wi-Fi network name. USB tethering may appear as Ethernet.
 
-Run tests individually or simultaneously. A full speed test transfers approximately 2.5 MB per adapter. ICMP replies can be filtered. Speed tests contact Cloudflare or a selected LibreSpeed server. Health checks use TCP probes to 1.1.1.1 and 8.8.8.8 and can be disabled.
+### Fine-tune a rule
 
-The list shows connected adapters with a gateway, not a guarantee of internet reachability.
-USB tethering may appear as Ethernet. Rules follow the adapter, not a Wi-Fi SSID.
-Offline assignments fall back to default routing, which can consume metered data.
-Routing uses a temporary system-wide TUN and local direct TCP/UDP forwarding. It is not a kill switch.
-Changing the adapter list rebuilds the tunnel. The Active label reports the engine selection for observed flows. DNS and traffic from separate helper processes
-may use the default connection. Protected processes, some games and VPNs may be incompatible.
-ETW rates include local traffic, can miss events, and need not match adapter totals.
-Do not use multiple instances.
+| Setting | What it does |
+| --- | --- |
+| **Backup** | Uses a second adapter if the preferred connection becomes unavailable. |
+| **Strict IPv4 routing** | Rejects the app's captured IPv4 traffic when neither selected adapter is available. Without this, traffic may fall back to a metered connection. |
+| **TCP limits** | Caps download and upload separately in KB/s. Zero means unlimited. UDP is unaffected. |
+| **Expires** | Removes a temporary rule after a duration in seconds, minutes or hours. |
 
-## Build
+Use **profiles** to switch between sets of rules. Star frequently used apps to keep them in **Favorites**, or filter the running list to show only apps with recent traffic.
 
-Windows x64 with MSVC Build Tools, Windows SDK and stable Rust: run ./package.ps1 from
-PowerShell 7 in this directory. Packaging downloads the engine and WebView2, and installs the Inno Setup compiler for the current user under target/inno. See RELEASING.md in the source repository for testing and publishing.
-The UI embeds Lucide icons (see LICENSE-Lucide.txt). Routing uses unmodified sing-box 1.14.9;
-license included alongside Splitter.exe. Upstream source: https://github.com/SagerNet/sing-box/tree/v1.14.9
+## Combine networks
+
+Open **Combine**, choose **All available** or select individual adapters, then click the power button. Splitter pauses per-app rules and limits, including strict rules. It distributes new IPv4 TCP connections across the selected adapters and retries another adapter if a connection fails. UDP uses the first available selection.
+
+**Combine shares work across connections.** For example, a download manager using multiple parallel transfers can use both a 5 Mbps link and a 2 Mbps link. A single TCP connection still uses one adapter, and 7 Mbps is not guaranteed.
+
+Splitter tracks adapters as they connect and disconnect. Changing the active set can interrupt sessions. If no selected adapter is usable, Windows routing resumes until a selected connection returns.
+
+## Compare networks
+
+In **Network test**, choose a destination and select **Run** on one adapter or **Run all** to test them together. Use Cloudflare or a LibreSpeed server for throughput, or enter a custom host for latency and packet loss. A full speed test transfers about **2.5 MB per adapter**.
+
+A server may filter ping requests even when downloads work. For a fair comparison, use the same destination and pause unrelated transfers. Optional internet health checks make TCP connections to `1.1.1.1` and `8.8.8.8` on port 443.
+
+## Updates and controls
+
+- **Update in place:** Splitter checks GitHub for stable releases at launch unless disabled in Settings. Choose **Update** in the header or Settings to download inside the app. After SHA-256 verification, **Restart & Apply** stops routing, installs the update and reopens Splitter. The next launch removes used installers and abandoned partial downloads.
+- **Keep routing in the background:** enable **Close window to tray** in Settings. Click the tray icon to restore the window. Choose **Quit** from the tray menu to stop routing and keep your rules.
+- **Start over:** **Reset rules** removes assignments across profiles. **Settings > Reset all** also clears preferences and favorites. Settings are stored in `%LOCALAPPDATA%\Splitter\settings.json`.
+
+> [!IMPORTANT]
+> Splitter routes captured IPv4 traffic through a temporary system-wide virtual adapter. It is not a kill switch. Windows still handles IPv6, and DNS or separate helper processes may use the default connection. Some protected apps, games and VPNs may be incompatible. Per-app counters can include local traffic and may differ from adapter totals.
+
+## Build from source
+
+Splitter uses Rust, Windows network APIs and Event Tracing for Windows (ETW). The interface is embedded HTML, CSS and JavaScript rendered by WebView2 through Wry. No Node.js runtime is required.
+
+On Windows x64, install stable Rust with the MSVC toolchain, Visual Studio C++ Build Tools, the Windows SDK and PowerShell 7. From the repository root:
+
+```powershell
+cargo test --locked --release
+./package.ps1
+```
+
+Packaging downloads the routing engine, WebView2 installer and Inno Setup compiler as needed. The installer, portable ZIP and checksums are written to `release/`. See [RELEASING.md](RELEASING.md) for smoke tests and publishing.
+
+Routing uses [sing-box 1.14.9](https://github.com/SagerNet/sing-box/tree/v1.14.9), distributed unmodified with its license alongside the executable. The interface uses [Lucide icons](LICENSE-Lucide.txt).
+
+[Report an issue](https://github.com/Sajadath/splitter/issues/new) with your Splitter version, Windows version, adapter types and steps to reproduce. Redact personal paths and network addresses from screenshots.
 
