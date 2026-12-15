@@ -204,7 +204,7 @@ fn worker(
                 }
             }
             Some("toggle" | "combine") if !routing => {
-                error = "Routing needs the splitter --routing launcher".into()
+                error = "Quit and run /opt/splitter/launch in Terminal for routing".into()
             }
             Some("toggle") => {
                 s.enabled = !s.enabled;

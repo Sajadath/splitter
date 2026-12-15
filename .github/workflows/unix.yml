@@ -44,3 +44,30 @@ jobs:
           path: unix/dist/*
           if-no-files-found: error
 
+  draft:
+    if: github.ref_type == 'tag'
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: bundles
+          merge-multiple: true
+      - name: Stage preview without changing stable updates
+        working-directory: bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Splitter-ubuntu-amd64.deb Splitter-darwin-{arm64,amd64}.pkg > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --latest=false \
+            --title 'Splitter 0.7.0 alpha 1 | Linux and macOS preview' \
+            --notes-file ../unix/README.md *.deb *.pkg SHA256SUMS.txt
+
