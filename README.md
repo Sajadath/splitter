@@ -21,6 +21,10 @@
 
 *Dashboard preview with sample apps and traffic.*
 
+## Linux and macOS preview
+
+[Download the Ubuntu 24.04 and macOS 15 preview](https://github.com/Sajadath/splitter/releases/tag/preview-0.7.0-alpha.1) for testing. These packages are unsigned. Live macOS routing has not been verified across physical adapters. See the [platform guide](unix/README.md) for launch instructions, test coverage and limitations. Windows remains the stable release.
+
 ## Choose how to use your connections
 
 | Your goal | Where to start |
