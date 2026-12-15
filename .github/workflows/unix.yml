@@ -35,4 +35,10 @@ jobs:
           restore-keys: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('unix/Cargo.lock') }}-
       - run: cargo test --release --locked
       - run: cargo build --release --locked
+      - run: bash package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: splitter-${{ matrix.os }}
+          path: unix/dist/*
+          if-no-files-found: error
 

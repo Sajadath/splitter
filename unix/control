@@ -1,0 +1,9 @@
+Package: splitter-preview
+Version: 0.7.0~alpha1
+Section: net
+Priority: optional
+Architecture: amd64
+Depends: libgtk-3-0t64, libwebkit2gtk-4.1-0, libcurl4t64, iputils-ping, sudo
+Maintainer: Sajadath <Sajadath@users.noreply.github.com>
+Description: Multi-network desktop routing and network tests (preview)
+

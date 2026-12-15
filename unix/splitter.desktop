@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Splitter Preview
+Type=Application
+Exec=/opt/splitter/launch
+Icon=splitter
+Terminal=true
+Categories=Network;
+
